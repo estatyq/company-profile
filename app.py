@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import functools
+import hashlib
 import hmac
+import html
 import io
 import ipaddress
 import json
@@ -12,10 +14,14 @@ import pathlib
 import re
 import secrets
 import shutil
+import sqlite3
+import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
 from flask import (
@@ -51,6 +57,7 @@ PROFILE_STORE = DATA_DIR / "profile.json"
 ADMIN_CREDENTIALS = DATA_DIR / "admin.json"
 SESSION_SECRET_FILE = DATA_DIR / ".session_secret"
 BACKUP_DIR = DATA_DIR / "backups"
+LEADS_DB: pathlib.Path | None = None
 
 TEXT_FIELDS = (
     "brand_submark",
@@ -91,14 +98,66 @@ TEXT_FIELDS = (
     "cta_a",
     "cta_b",
     "cta_note",
+    # Website conversion copy
+    "web_meta_title",
+    "web_meta_desc",
+    "web_nav_services",
+    "web_nav_products",
+    "web_nav_process",
+    "web_nav_partnership",
+    "web_nav_cta",
+    "web_hero_eyebrow",
+    "web_hero_title",
+    "web_hero_accent",
+    "web_hero_lead",
+    "web_hero_cta",
+    "web_hero_secondary",
+    "web_hero_note",
+    "web_hero_live_label",
+    "web_services_eyebrow",
+    "web_services_title",
+    "web_services_lead",
+    "web_services_cta",
+    "web_products_eyebrow",
+    "web_products_title",
+    "web_products_lead",
+    "web_products_cta_bar_title",
+    "web_products_cta_bar_btn",
+    "web_process_eyebrow",
+    "web_process_title",
+    "web_process_lead",
+    "web_partner_eyebrow",
+    "web_partner_title",
+    "web_partner_lead",
+    "web_partner_cta",
+    "web_contact_eyebrow",
+    "web_contact_title",
+    "web_contact_lead",
+    "web_form_title",
+    "web_form_submit",
+    "web_footer_summary",
 )
+LONG_TEXT_SUFFIXES = ("_lead", "_desc", "_note", "_summary")
 CONTACT_FIELDS = ("whatsapp", "telegram", "email", "website")
 LANGUAGES = tuple(LANGUAGE_META.keys())
 WRITE_LOCK = threading.RLock()
+LEADS_LOCK = threading.RLock()
 LOGIN_FAILURES: dict[str, list[float]] = {}
 LOGIN_WINDOW_SECONDS = 10 * 60
 LOGIN_MAX_FAILURES = 5
+LEAD_SUBMISSIONS: dict[str, list[float]] = {}
+LEAD_WINDOW_SECONDS = 15 * 60
+LEAD_MAX_PER_WINDOW = 5
+LEAD_MIN_FILL_MS = 1200
+LEAD_CHANNELS = ("telegram", "whatsapp", "email")
+LEAD_STATUSES = ("new", "in_progress", "done", "archived")
 MAX_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
+PHONE_CHARS_RE = re.compile(r"^[+\d\s().-]{7,40}$")
+TELEGRAM_HANDLE_RE = re.compile(r"^@?[A-Za-z0-9_]{3,64}$")
+TELEGRAM_URL_RE = re.compile(
+    r"^(?:https?://)?(?:t\.me|telegram\.me)/[A-Za-z0-9_+]{3,64}/?$", re.I
+)
 
 
 def _load_dotenv() -> None:
@@ -172,7 +231,9 @@ def _default_products(lang: str) -> list[dict]:
                 "coverSub": product_text(product, "cover_sub", lang),
                 "status": product_text(product, "status", lang) or "Live",
                 "tag": product_text(product, "tag", lang),
+                "problem": product_text(product, "problem", lang),
                 "features": list(product_text(product, "features", lang)),
+                "integrations": list(product_text(product, "integrations", lang)),
                 "benefit": product_text(product, "benefit", lang),
                 "actionLabel": "",
                 "badgeColor": product.get("badge_color", "r"),
@@ -283,6 +344,10 @@ def _normalize_product(raw: dict, index: int, lang: str) -> dict:
     product_id = _text(raw.get("id"), 80)
     if not MAX_ID.fullmatch(product_id):
         product_id = f"{lang}-project-{uuid.uuid4().hex[:12]}"
+    source = next(
+        (item for item in PRODUCTS if item.get("id") == product_id),
+        None,
+    )
     features = raw.get("features", [])
     if isinstance(features, str):
         features = features.splitlines()
@@ -291,6 +356,32 @@ def _normalize_product(raw: dict, index: int, lang: str) -> dict:
     clean_features = [
         _text(feature, 240) for feature in features[:12] if _text(feature, 240)
     ]
+
+    if "problem" in raw and raw.get("problem") is not None:
+        problem_val = _text(raw.get("problem"), 500)
+    elif source is not None:
+        problem_val = _text(product_text(source, "problem", lang), 500)
+    else:
+        problem_val = ""
+
+    if "integrations" in raw and raw.get("integrations") is not None:
+        raw_integrations = raw.get("integrations", [])
+        if isinstance(raw_integrations, str):
+            raw_integrations = re.split(r"[\n,]+", raw_integrations)
+        if not isinstance(raw_integrations, list):
+            raise ValueError("Project integrations must be a list")
+        clean_integrations = [
+            _text(item, 120) for item in raw_integrations[:12] if _text(item, 120)
+        ]
+    elif source is not None:
+        clean_integrations = [
+            _text(item, 120)
+            for item in product_text(source, "integrations", lang)
+            if _text(item, 120)
+        ]
+    else:
+        clean_integrations = []
+
     badge_color = raw.get("badgeColor", "r")
     if badge_color not in ("r", "m", "f"):
         badge_color = "r"
@@ -302,7 +393,9 @@ def _normalize_product(raw: dict, index: int, lang: str) -> dict:
         "coverSub": _text(raw.get("coverSub"), 100),
         "status": _text(raw.get("status"), 40) or "Live",
         "tag": _text(raw.get("tag"), 180),
+        "problem": problem_val,
         "features": clean_features,
+        "integrations": clean_integrations,
         "benefit": _text(raw.get("benefit"), 500),
         "actionLabel": _text(raw.get("actionLabel"), 50),
         "badgeColor": badge_color,
@@ -322,6 +415,7 @@ def _repair_product_locale(product: dict, lang: str) -> None:
         ("coverSub", "cover_sub"),
         ("status", "status"),
         ("tag", "tag"),
+        ("problem", "problem"),
         ("benefit", "benefit"),
     ):
         value = product.get(field, "")
@@ -335,16 +429,20 @@ def _repair_product_locale(product: dict, lang: str) -> None:
         ):
             product[field] = expected
 
-    expected_features = list(product_text(source, "features", lang))
-    features = product.get("features", [])
-    if features == expected_features:
-        return
-    if any(
-        other != lang
-        and features == list(product_text(source, "features", other))
-        for other in LANGUAGES
+    for list_field, source_key in (
+        ("features", "features"),
+        ("integrations", "integrations"),
     ):
-        product["features"] = expected_features
+        expected_items = list(product_text(source, source_key, lang))
+        items = product.get(list_field, [])
+        if items == expected_items:
+            continue
+        if any(
+            other != lang
+            and items == list(product_text(source, source_key, other))
+            for other in LANGUAGES
+        ):
+            product[list_field] = expected_items
 
 
 def normalize_store(raw: dict) -> dict:
@@ -389,7 +487,8 @@ def normalize_store(raw: dict) -> dict:
         for key in TEXT_FIELDS:
             fallback = defaults["languages"][lang]["text"].get(key, "")
             value = raw_text.get(key, fallback)
-            text[key] = _text(value, 1200 if key.endswith("_lead") else 300)
+            limit = 1200 if key.endswith(LONG_TEXT_SUFFIXES) else 300
+            text[key] = _text(value, limit)
         result["languages"][lang] = {
             "products": normalized_products,
             "text": text,
@@ -435,6 +534,380 @@ def save_store(store: dict) -> None:
                 "text": language["text"],
             }
             _atomic_json(SITE_DIR / f"profile-{lang}.json", public)
+
+
+def _leads_db_path() -> pathlib.Path:
+    return LEADS_DB if LEADS_DB is not None else (DATA_DIR / "leads.db")
+
+
+def _open_leads_db(db_path: pathlib.Path | None = None) -> sqlite3.Connection:
+    target = db_path if db_path is not None else _leads_db_path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(target), timeout=5.0)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute("PRAGMA busy_timeout=5000")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS leads (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            created_at TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'new',
+            name TEXT NOT NULL DEFAULT '',
+            channel TEXT NOT NULL,
+            contact TEXT NOT NULL,
+            message TEXT NOT NULL,
+            lang TEXT NOT NULL DEFAULT 'en',
+            page_url TEXT NOT NULL DEFAULT '',
+            ip_hash TEXT NOT NULL DEFAULT '',
+            user_agent TEXT NOT NULL DEFAULT '',
+            telegram_sent INTEGER NOT NULL DEFAULT 0,
+            notes TEXT NOT NULL DEFAULT ''
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_leads_created_at ON leads(created_at DESC)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_leads_dedup ON leads(ip_hash, created_at DESC)"
+    )
+    return conn
+
+
+def _serialize_lead(row: sqlite3.Row) -> dict:
+    return {
+        "id": int(row["id"]),
+        "createdAt": str(row["created_at"]),
+        "status": str(row["status"]),
+        "name": str(row["name"]),
+        "channel": str(row["channel"]),
+        "contact": str(row["contact"]),
+        "message": str(row["message"]),
+        "lang": str(row["lang"]),
+        "pageUrl": str(row["page_url"]),
+        "telegramSent": bool(row["telegram_sent"]),
+        "notes": str(row["notes"]),
+    }
+
+
+def find_recent_duplicate_lead(
+    ip_hash: str,
+    channel: str,
+    contact: str,
+    message: str,
+    window_seconds: int = 300,
+) -> dict | None:
+    cutoff = (
+        datetime.now(timezone.utc) - timedelta(seconds=window_seconds)
+    ).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with LEADS_LOCK:
+        conn = _open_leads_db()
+        try:
+            row = conn.execute(
+                """
+                SELECT * FROM leads
+                WHERE ip_hash = ?
+                  AND channel = ?
+                  AND contact = ?
+                  AND message = ?
+                  AND created_at >= ?
+                ORDER BY id DESC
+                LIMIT 1
+                """,
+                (ip_hash, channel, contact, message, cutoff),
+            ).fetchone()
+            return _serialize_lead(row) if row is not None else None
+        finally:
+            conn.close()
+
+
+def create_lead(
+    *,
+    name: str,
+    channel: str,
+    contact: str,
+    message: str,
+    lang: str,
+    page_url: str,
+    ip_hash: str,
+    user_agent: str,
+) -> dict:
+    created_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with LEADS_LOCK:
+        conn = _open_leads_db()
+        try:
+            cursor = conn.execute(
+                """
+                INSERT INTO leads (
+                    created_at, status, name, channel, contact,
+                    message, lang, page_url, ip_hash, user_agent,
+                    telegram_sent, notes
+                ) VALUES (?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, 0, '')
+                """,
+                (
+                    created_at,
+                    name,
+                    channel,
+                    contact,
+                    message,
+                    lang,
+                    page_url,
+                    ip_hash,
+                    user_agent,
+                ),
+            )
+            lead_id = int(cursor.lastrowid)
+            conn.commit()
+            row = conn.execute(
+                "SELECT * FROM leads WHERE id = ?", (lead_id,)
+            ).fetchone()
+            return _serialize_lead(row)
+        finally:
+            conn.close()
+
+
+def mark_lead_telegram_sent(
+    lead_id: int, db_path: pathlib.Path | None = None
+) -> None:
+    with LEADS_LOCK:
+        conn = _open_leads_db(db_path)
+        try:
+            conn.execute(
+                "UPDATE leads SET telegram_sent = 1 WHERE id = ?", (lead_id,)
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def list_leads(limit: int = 200) -> list[dict]:
+    safe_limit = max(1, min(int(limit), 500))
+    with LEADS_LOCK:
+        conn = _open_leads_db()
+        try:
+            rows = conn.execute(
+                "SELECT * FROM leads ORDER BY id DESC LIMIT ?", (safe_limit,)
+            ).fetchall()
+            return [_serialize_lead(row) for row in rows]
+        finally:
+            conn.close()
+
+
+def leads_summary() -> dict:
+    counts = {status: 0 for status in LEAD_STATUSES}
+    total = 0
+    with LEADS_LOCK:
+        conn = _open_leads_db()
+        try:
+            rows = conn.execute(
+                "SELECT status, COUNT(*) AS cnt FROM leads GROUP BY status"
+            ).fetchall()
+            for row in rows:
+                status = str(row["status"])
+                cnt = int(row["cnt"])
+                total += cnt
+                if status in counts:
+                    counts[status] = cnt
+        finally:
+            conn.close()
+    return {
+        "total": total,
+        "byStatus": counts,
+        "telegramConfigured": _telegram_configured(),
+    }
+
+
+def update_lead(
+    lead_id: int,
+    *,
+    status: str | None = None,
+    notes: str | None = None,
+) -> dict | None:
+    updates: list[str] = []
+    params: list[object] = []
+    if status is not None:
+        clean_status = _text(status, 40)
+        if clean_status not in LEAD_STATUSES:
+            raise ValueError("Invalid lead status")
+        updates.append("status = ?")
+        params.append(clean_status)
+    if notes is not None:
+        clean_notes = _text(notes, 2000)
+        updates.append("notes = ?")
+        params.append(clean_notes)
+    if not updates:
+        raise ValueError("Nothing to update")
+    params.append(int(lead_id))
+    with LEADS_LOCK:
+        conn = _open_leads_db()
+        try:
+            cursor = conn.execute(
+                f"UPDATE leads SET {', '.join(updates)} WHERE id = ?",
+                tuple(params),
+            )
+            conn.commit()
+            if cursor.rowcount == 0:
+                return None
+            row = conn.execute(
+                "SELECT * FROM leads WHERE id = ?", (int(lead_id),)
+            ).fetchone()
+            return _serialize_lead(row) if row is not None else None
+        finally:
+            conn.close()
+
+
+def delete_lead(lead_id: int) -> bool:
+    with LEADS_LOCK:
+        conn = _open_leads_db()
+        try:
+            cursor = conn.execute(
+                "DELETE FROM leads WHERE id = ?", (int(lead_id),)
+            )
+            conn.commit()
+            return cursor.rowcount > 0
+        finally:
+            conn.close()
+
+
+def _telegram_config() -> tuple[str, str, int | None]:
+    token = (
+        os.getenv("LEAD_TELEGRAM_BOT_TOKEN", "").strip()
+        or os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    )
+    chat_id = (
+        os.getenv("LEAD_TELEGRAM_CHAT_ID", "").strip()
+        or os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    )
+    raw_thread = os.getenv("LEAD_TELEGRAM_THREAD_ID", "").strip()
+    thread_id: int | None = None
+    if raw_thread.isdigit():
+        thread_id = int(raw_thread)
+    return token, chat_id, thread_id
+
+
+def _telegram_configured() -> bool:
+    token, chat_id, _ = _telegram_config()
+    return bool(token and chat_id)
+
+
+def _format_telegram_lead(lead: dict) -> str:
+    channel_names = {
+        "telegram": "Telegram",
+        "whatsapp": "WhatsApp",
+        "email": "Email",
+    }
+    channel_label = channel_names.get(lead.get("channel", ""), lead.get("channel", ""))
+    lines = [
+        f"<b>Новая заявка xcombine #{int(lead['id'])}</b>",
+        "",
+        f"<b>Способ связи:</b> {html.escape(channel_label)}",
+        f"<b>Контакт:</b> <code>{html.escape(str(lead.get('contact', '')))}</code>",
+    ]
+    if lead.get("name"):
+        lines.append(f"<b>Имя / компания:</b> {html.escape(str(lead['name']))}")
+    lines.append(f"<b>Язык:</b> {html.escape(str(lead.get('lang', 'en')).upper())}")
+    if lead.get("pageUrl"):
+        lines.append(f"<b>Страница:</b> {html.escape(str(lead['pageUrl']))}")
+    lines.extend(
+        [
+            "",
+            "<b>Задача:</b>",
+            html.escape(str(lead.get("message", ""))[:3200]),
+        ]
+    )
+    return "\n".join(lines)
+
+
+def _send_telegram_message(
+    token: str, chat_id: str, text: str, thread_id: int | None = None
+) -> bool:
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    body: dict[str, object] = {
+        "chat_id": chat_id,
+        "text": text,
+        "parse_mode": "HTML",
+        "disable_web_page_preview": True,
+    }
+    if thread_id is not None:
+        body["message_thread_id"] = thread_id
+    data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=data,
+        headers={"Content-Type": "application/json; charset=utf-8"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=8) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        parsed = json.loads(raw)
+        return bool(isinstance(parsed, dict) and parsed.get("ok"))
+
+
+def dispatch_lead_telegram(lead: dict) -> bool:
+    token, chat_id, thread_id = _telegram_config()
+    if not token or not chat_id:
+        return False
+    db_path = _leads_db_path()
+    text = _format_telegram_lead(lead)
+    lead_id = int(lead["id"])
+
+    def _deliver() -> bool:
+        try:
+            sent = _send_telegram_message(token, chat_id, text, thread_id)
+            if sent:
+                mark_lead_telegram_sent(lead_id, db_path=db_path)
+            return sent
+        except (OSError, ValueError, urllib.error.URLError):
+            return False
+
+    if app.config.get("TESTING") or os.getenv("LEAD_TELEGRAM_SYNC", "0") == "1":
+        return _deliver()
+
+    threading.Thread(target=_deliver, daemon=True).start()
+    return False
+
+
+def _client_ip_hash() -> tuple[str, str]:
+    client = (request.remote_addr or "unknown").strip()
+    secret = str(app.config.get("SECRET_KEY", "xcombine")).encode("utf-8")
+    digest = hmac.new(secret, client.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+    return client, digest
+
+
+def _lead_rate_allowed(client_key: str) -> bool:
+    now = time.monotonic()
+    recent = [
+        stamp
+        for stamp in LEAD_SUBMISSIONS.get(client_key, [])
+        if now - stamp < LEAD_WINDOW_SECONDS
+    ]
+    LEAD_SUBMISSIONS[client_key] = recent
+    return len(recent) < LEAD_MAX_PER_WINDOW
+
+
+def _record_lead_submission(client_key: str) -> None:
+    LEAD_SUBMISSIONS.setdefault(client_key, []).append(time.monotonic())
+
+
+def _origin_matches_request() -> bool:
+    origin = request.headers.get("Origin", "").strip()
+    if not origin:
+        return True
+    parsed = urlparse(origin)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return False
+    origin_netloc = parsed.netloc.lower()
+    req_netloc = (request.host or "").lower()
+    if origin_netloc == req_netloc:
+        return True
+    origin_host = (parsed.hostname or "").lower()
+    req_host = req_netloc.split(":", 1)[0]
+    loopbacks = {"127.0.0.1", "localhost", "::1"}
+    if origin_host in loopbacks and req_host in loopbacks:
+        return True
+    return False
 
 
 def _credentials_configured() -> bool:
@@ -515,10 +988,13 @@ def security_headers(response):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-        "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; "
-        "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        "font-src 'self' https://fonts.gstatic.com; "
+        "img-src 'self' data: https:; "
+        "connect-src 'self' https://cloudflareinsights.com https://*.cloudflareinsights.com; "
+        "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
     )
     if request.path.startswith("/admin") or request.path.startswith("/api/admin"):
         response.headers["Cache-Control"] = "no-store"
@@ -563,6 +1039,8 @@ def admin():
         "languages": [
             {"code": code, **meta} for code, meta in LANGUAGE_META.items()
         ],
+        "leads": list_leads(200),
+        "leadsMeta": leads_summary(),
     }
     serialized = json.dumps(bootstrap, ensure_ascii=False).replace("</", "<\\/")
     return render_template(
@@ -653,6 +1131,219 @@ def update_admin_content():
     except ValueError as error:
         return jsonify({"error": str(error)}), 422
     return jsonify({"ok": True, "content": normalized})
+
+
+@app.post("/api/lead")
+def submit_lead():
+    if not _origin_matches_request():
+        return (
+            jsonify(
+                {
+                    "error": "Cross-origin submission forbidden",
+                    "code": "forbidden_origin",
+                }
+            ),
+            403,
+        )
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Invalid JSON", "code": "invalid_json"}), 400
+
+    honeypot = str(payload.get("company_website") or "").strip()
+    if honeypot:
+        return jsonify({"ok": True})
+
+    raw_elapsed = payload.get("elapsed_ms")
+    if raw_elapsed is not None:
+        try:
+            elapsed_ms = float(raw_elapsed)
+        except (TypeError, ValueError):
+            return (
+                jsonify({"error": "Invalid form timing", "code": "too_fast"}),
+                422,
+            )
+        if elapsed_ms < LEAD_MIN_FILL_MS:
+            return (
+                jsonify(
+                    {
+                        "error": "Please take a moment to complete the form.",
+                        "code": "too_fast",
+                    }
+                ),
+                422,
+            )
+
+    client_key, ip_digest = _client_ip_hash()
+    if not _lead_rate_allowed(client_key):
+        return (
+            jsonify(
+                {
+                    "error": "Too many requests. Please wait a few minutes.",
+                    "code": "rate_limited",
+                }
+            ),
+            429,
+        )
+
+    lang = str(payload.get("lang") or "en").strip().lower()
+    if lang not in LANGUAGES:
+        lang = "en"
+
+    channel = str(payload.get("channel") or "telegram").strip().lower()
+    if channel not in LEAD_CHANNELS:
+        return (
+            jsonify(
+                {"error": "Unsupported contact channel", "code": "invalid_channel"}
+            ),
+            422,
+        )
+
+    try:
+        message = _text(payload.get("message"), 4000)
+        contact = _text(payload.get("contact"), 200)
+        name = _text(payload.get("name"), 120)
+        raw_page_url = _text(payload.get("page_url"), 500)
+    except ValueError as error:
+        return jsonify({"error": str(error), "code": "invalid_input"}), 422
+
+    if len(message) < 10:
+        return (
+            jsonify(
+                {
+                    "error": "Task description must be at least 10 characters.",
+                    "code": "task_too_short",
+                }
+            ),
+            422,
+        )
+    if len(re.findall(r"https?://", message, re.I)) > 6:
+        return (
+            jsonify(
+                {
+                    "error": "Too many external links in task description.",
+                    "code": "too_many_links",
+                }
+            ),
+            422,
+        )
+
+    if not contact:
+        return (
+            jsonify(
+                {"error": "Contact details are required.", "code": "contact_required"}
+            ),
+            422,
+        )
+
+    if channel == "email":
+        if not EMAIL_RE.fullmatch(contact):
+            return (
+                jsonify(
+                    {"error": "Enter a valid email address.", "code": "invalid_email"}
+                ),
+                422,
+            )
+    elif channel == "whatsapp":
+        digits = re.sub(r"\D", "", contact)
+        if not PHONE_CHARS_RE.fullmatch(contact) or not (7 <= len(digits) <= 16):
+            return (
+                jsonify(
+                    {
+                        "error": "Enter a valid phone number.",
+                        "code": "invalid_phone",
+                    }
+                ),
+                422,
+            )
+    elif channel == "telegram":
+        digits = re.sub(r"\D", "", contact)
+        valid_tg = (
+            bool(TELEGRAM_HANDLE_RE.fullmatch(contact))
+            or bool(TELEGRAM_URL_RE.fullmatch(contact))
+            or (bool(PHONE_CHARS_RE.fullmatch(contact)) and 7 <= len(digits) <= 16)
+        )
+        if not valid_tg:
+            return (
+                jsonify(
+                    {
+                        "error": "Enter a valid Telegram @username, link or phone.",
+                        "code": "invalid_telegram",
+                    }
+                ),
+                422,
+            )
+
+    page_url = ""
+    if raw_page_url:
+        if raw_page_url.startswith("/"):
+            page_url = raw_page_url
+        else:
+            parsed_page = urlparse(raw_page_url)
+            if parsed_page.scheme in ("http", "https") and parsed_page.netloc:
+                page_url = raw_page_url
+
+    duplicate = find_recent_duplicate_lead(ip_digest, channel, contact, message)
+    if duplicate is not None:
+        return jsonify(
+            {"ok": True, "leadId": duplicate["id"], "duplicate": True}
+        )
+
+    _record_lead_submission(client_key)
+    user_agent = (request.headers.get("User-Agent") or "")[:300]
+    lead = create_lead(
+        name=name,
+        channel=channel,
+        contact=contact,
+        message=message,
+        lang=lang,
+        page_url=page_url,
+        ip_hash=ip_digest,
+        user_agent=user_agent,
+    )
+    dispatch_lead_telegram(lead)
+    return jsonify({"ok": True, "leadId": lead["id"]}), 201
+
+
+@app.get("/api/admin/leads")
+@admin_required
+def get_admin_leads():
+    limit = request.args.get("limit", "200")
+    try:
+        parsed_limit = int(limit)
+    except ValueError:
+        parsed_limit = 200
+    return jsonify(
+        {
+            "leads": list_leads(parsed_limit),
+            "meta": leads_summary(),
+        }
+    )
+
+
+@app.patch("/api/admin/leads/<int:lead_id>")
+@admin_required
+def patch_admin_lead(lead_id: int):
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Invalid JSON"}), 400
+    status = payload.get("status") if "status" in payload else None
+    notes = payload.get("notes") if "notes" in payload else None
+    try:
+        updated = update_lead(lead_id, status=status, notes=notes)
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 422
+    if updated is None:
+        return jsonify({"error": "Lead not found"}), 404
+    return jsonify({"ok": True, "lead": updated, "meta": leads_summary()})
+
+
+@app.delete("/api/admin/leads/<int:lead_id>")
+@admin_required
+def remove_admin_lead(lead_id: int):
+    deleted = delete_lead(lead_id)
+    if not deleted:
+        return jsonify({"error": "Lead not found"}), 404
+    return jsonify({"ok": True, "meta": leads_summary()})
 
 
 @app.post("/api/admin/upload")

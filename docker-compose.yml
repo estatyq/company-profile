@@ -10,6 +10,10 @@ services:
       COOKIE_SECURE: "1"
       HOST: "0.0.0.0"
       PORT: "8765"
+      TRUST_PROXY: "1"
+      LEAD_TELEGRAM_BOT_TOKEN: "${LEAD_TELEGRAM_BOT_TOKEN:-}"
+      LEAD_TELEGRAM_CHAT_ID: "${LEAD_TELEGRAM_CHAT_ID:-}"
+      LEAD_TELEGRAM_THREAD_ID: "${LEAD_TELEGRAM_THREAD_ID:-}"
     volumes:
       - profile_data:/app/data
       - profile_uploads:/app/site/assets/web/uploads

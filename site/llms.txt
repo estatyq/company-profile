@@ -1,18 +1,16 @@
 # xcombine
 
-> Independent Software Studio. Explore ready-to-use software, order a custom solution, or help shape a new product built around your industry's needs.
+> xcombine builds custom CRM systems, AI assistants, workflow automations, web platforms and commercial software products (Rieltix, Mapest, Forma).
 
 Canonical website: https://xcombine.xyz/
 Primary page: https://xcombine.xyz/
 
 ## What we do
 
-- CRM & Business Management: All clients, deals and tasks in one place. You can see what is happening in your business at any moment.
-- AI Assistants & Chatbots: Answer common questions 24/7, collect client details and pass ready requests to your team.
-- Business Process Automation: Repetitive tasks run on their own: reminders, notifications, reports and data transfer.
-- Websites & Web Applications: A fast, modern website that sends client requests straight into your system.
-- Custom Software Development: Software built for your exact process when ready-made tools don’t fit.
-- API & System Integrations: Your tools talk to each other — no more copying data by hand between apps.
+- AI Assistants & Bots: Telegram, WhatsApp and website AI assistants that handle inquiries, qualify leads by your criteria and push structured records directly into your CRM. (Instant 24/7 response for clients and clean, qualified requests delivered straight to your sales or support team.)
+- Business Process Automation: Direct API synchronization between services, automated reminders, document generation, status triggers and scheduled operational reports. (Routine operations run automatically without human error, duplicate entry or forgotten tasks.)
+- CRM & Internal Systems: Tailored CRM systems, deal pipelines, task and schedule management, role-based employee workspaces and owner dashboards. (Every client, task and sale is tracked in one place — everyone knows the next step at any moment.)
+- Custom Web Platforms & SaaS: Custom web applications, SaaS platforms, client and partner portals, interactive map catalogs and administrative back-offices. (A fast, maintainable product owned by your business and connected directly to your operational logic.)
 
 ## Products
 

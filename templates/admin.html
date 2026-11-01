@@ -31,10 +31,11 @@
   <main class="admin-layout">
     <aside class="admin-sidebar">
       <nav aria-label="Разделы редактора">
-        <a href="#identity" class="active"><span>01</span>Бренд и контакты</a>
-        <a href="#page-copy"><span>02</span>Тексты страниц</a>
-        <a href="#portfolio"><span>03</span>Портфолио</a>
-        <a href="#security"><span>04</span>Безопасность</a>
+        <a href="#leads" class="active"><span>01</span>Заявки <b id="leads-nav-badge" class="leads-nav-badge" hidden>0</b></a>
+        <a href="#identity"><span>02</span>Бренд и контакты</a>
+        <a href="#page-copy"><span>03</span>Тексты страниц</a>
+        <a href="#portfolio"><span>04</span>Портфолио</a>
+        <a href="#security"><span>05</span>Безопасность</a>
       </nav>
       <div class="sidebar-note">
         <b>Изменения на сервере</b>
@@ -52,11 +53,33 @@
         <div class="language-switch" role="tablist" aria-label="Язык сайта"></div>
       </div>
 
+      <section id="leads" class="admin-section leads-section">
+        <div class="section-title leads-section-head">
+          <span>01</span>
+          <div>
+            <h2>Входящие заявки</h2>
+            <p>Все обращения с сайта сохраняются в SQLite (<code>data/leads.db</code>) и при настроенном токене дублируются в Telegram.</p>
+          </div>
+          <div class="leads-head-actions">
+            <span id="telegram-status-pill" class="telegram-status-pill"></span>
+            <button id="refresh-leads" class="admin-secondary-button" type="button">Обновить</button>
+          </div>
+        </div>
+        <div class="leads-filters" id="leads-filters" role="tablist" aria-label="Фильтр заявок">
+          <button type="button" class="active" data-lead-filter="all">Все <span data-lead-count="total">0</span></button>
+          <button type="button" data-lead-filter="new">Новые <span data-lead-count="new">0</span></button>
+          <button type="button" data-lead-filter="in_progress">В работе <span data-lead-count="in_progress">0</span></button>
+          <button type="button" data-lead-filter="done">Завершённые <span data-lead-count="done">0</span></button>
+          <button type="button" data-lead-filter="archived">Архив <span data-lead-count="archived">0</span></button>
+        </div>
+        <div id="leads-list" class="leads-list"></div>
+      </section>
+
       <form id="admin-form">
         <section id="identity" class="admin-section">
           <div class="section-title">
-            <span>01</span>
-            <div><h2>Бренд и контакты</h2><p>Эти данные используются в обеих языковых версиях.</p></div>
+            <span>02</span>
+            <div><h2>Бренд и контакты</h2><p>Эти данные используются во всех языковых версиях сайта и презентации.</p></div>
           </div>
           <label class="admin-field wide">
             <span>Название студии или ваше имя</span>
@@ -88,7 +111,7 @@
 
         <section id="page-copy" class="admin-section">
           <div class="section-title">
-            <span>02</span>
+            <span>03</span>
             <div><h2>Тексты страниц</h2><p id="page-copy-language">Вы редактируете английскую версию.</p></div>
           </div>
           <div id="text-fields" class="text-editor"></div>
@@ -96,8 +119,8 @@
 
         <section id="portfolio" class="admin-section">
           <div class="section-title">
-            <span>03</span>
-            <div><h2>Портфолио</h2><p>Добавляйте проекты, ссылки и новые скриншоты. Общие поля синхронизируются между языками.</p></div>
+            <span>04</span>
+            <div><h2>Портфолио и продукты</h2><p>Добавляйте проекты, ссылки и реальные скриншоты. Общие поля синхронизируются между языками.</p></div>
           </div>
           <div id="project-list" class="admin-projects"></div>
           <button id="add-project" class="admin-secondary-button" type="button">＋ Добавить проект</button>
@@ -106,7 +129,7 @@
 
       <section id="security" class="admin-section security-section">
         <div class="section-title">
-          <span>04</span>
+          <span>05</span>
           <div><h2>Безопасность</h2><p>Смена пароля администратора.</p></div>
         </div>
         <details id="password-panel" class="password-panel">

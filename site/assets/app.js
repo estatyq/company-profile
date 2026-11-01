@@ -3,7 +3,7 @@
 
   const STORAGE_KEY = "company-profile-builder-v1";
   const LANGUAGE_KEY = "company-profile-language-selection";
-  const MAX_PRODUCTS_PER_PAGE = 3;
+  const OWN_PRODUCT_IDS = new Set(["rieltix", "mapest", "forma"]);
   const configNode = document.getElementById("profile-config");
   if (!configNode) return;
 
@@ -14,6 +14,8 @@
   let draft = clone(profile);
   let draftImages = new Map();
   let editorOpen = false;
+  let docxLoadPromise = null;
+  let formLoadedAt = Date.now();
 
   const icons = {
     tick: '<polyline points="20 6 9 17 4 12"/>',
@@ -30,7 +32,7 @@
   const ui = {
     title: "Редактор профиля",
     intro:
-      "Измените название, контакты и портфолио. После сохранения обновится сайт и оба экспорта.",
+      "Измените название, контакты и портфолио. После сохранения обновится сайт и экспорт Word.",
     identity: "Название и контакты",
     brand: "Название студии или ваше имя",
     brandHint: "Показывается в шапке сайта и документах.",
@@ -41,7 +43,7 @@
     website: "Сайт",
     portfolio: "Портфолио",
     portfolioHint:
-      "Скриншоты автоматически сжимаются. Портфолио раскладывается на дополнительные слайды.",
+      "Скриншоты автоматически сжимаются. Карточки отображаются в разделе продуктов и портфолио.",
     addProject: "Добавить проект",
     project: "Проект",
     name: "Название",
@@ -49,10 +51,12 @@
     category: "Короткая категория",
     status: "Статус",
     tag: "Подпись проекта",
-    description: "Описание",
-    features: "Ключевые возможности",
+    problem: "Какую задачу решает",
+    features: "Что реализовано",
     featuresHint: "Каждый пункт — с новой строки.",
-    benefit: "Ценность для клиента",
+    integrations: "Технологии и интеграции",
+    integrationsHint: "Через запятую или с новой строки.",
+    benefit: "Практическая польза",
     screenshot: "Скриншот",
     upload: "Загрузить изображение",
     replaceImage: "Заменить изображение",
@@ -102,11 +106,30 @@
   function mergeProfile(defaults, savedStore, published = {}) {
     const language = defaults.lang;
     const savedLanguage = savedStore.languages?.[language] || {};
-    const products = Array.isArray(savedLanguage.products)
+    const defaultById = new Map(
+      (defaults.products || []).map((item) => [item.id, item]),
+    );
+    const rawProducts = Array.isArray(savedLanguage.products)
       ? savedLanguage.products
       : Array.isArray(published.products)
         ? published.products
         : clone(defaults.products);
+    const products = rawProducts.map((item) => {
+      const baseItem = defaultById.get(item.id);
+      return {
+        ...(baseItem ? clone(baseItem) : {}),
+        ...clone(item),
+        problem:
+          typeof item.problem === "string"
+            ? item.problem
+            : baseItem?.problem || "",
+        integrations: Array.isArray(item.integrations)
+          ? item.integrations
+          : baseItem?.integrations
+            ? [...baseItem.integrations]
+            : [],
+      };
+    });
     return {
       ...clone(defaults),
       text: {
@@ -149,7 +172,7 @@
       products: nextProfile.products,
       text: nextProfile.text,
     };
-    store.version = 1;
+    store.version = 2;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
   }
 
@@ -193,151 +216,207 @@
     return `assets/web/${String(path).replace(/^assets\/web\//, "")}`;
   }
 
-  function productCard(product, text) {
+  function webProductCard(product, text) {
+    const pid = String(product.id || "");
+    const name = String(product.name || "Project").trim();
     const url = normalizeUrl(product.url);
     const screenshot = imageSource(product);
+    const status = String(product.status || "Live").trim();
+    const coverSub = String(product.coverSub || "").trim();
+    const tag = String(product.tag || "").trim();
+    const problem = String(product.problem || "").trim();
     const features = (product.features || [])
-      .map((feature) => String(feature || "").trim())
+      .map((item) => String(item || "").trim())
       .filter(Boolean);
-    const media = screenshot
-      ? `<img src="${escapeHtml(screenshot)}" alt="${escapeHtml(product.name)}">`
-      : `<div class="portfolio-placeholder">${escapeHtml(product.name || "Project")}</div>`;
-    const shot = url
-      ? `<a class="shot" href="${escapeHtml(url)}" target="_blank" rel="noopener">${media}<span class="status"><i></i>${escapeHtml(product.status || "Live")}</span></a>`
-      : `<div class="shot">${media}<span class="status"><i></i>${escapeHtml(product.status || "Live")}</span></div>`;
-    const projectLink = url
-      ? `<a class="product-action" href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(
-          product.actionLabel || text.ui_open_product || "Open product",
-        )}${svg("out")}</a>`
+    const integrations = (product.integrations || [])
+      .map((item) => String(item || "").trim())
+      .filter(Boolean);
+    const benefit = String(product.benefit || "").trim();
+    const actionLabel =
+      String(product.actionLabel || "").trim() ||
+      text.ui_open_product ||
+      "Open product";
+    const badgeColor = ["r", "m", "f"].includes(product.badgeColor)
+      ? product.badgeColor
+      : "r";
+
+    const mediaInner = screenshot
+      ? `<img src="${escapeHtml(screenshot)}" alt="${escapeHtml(name)} — ${escapeHtml(tag || coverSub || name)}" width="1600" height="1000" loading="lazy" decoding="async">`
+      : `<div class="product-monogram"><span>${escapeHtml(name.slice(0, 2).toUpperCase())}</span></div>`;
+
+    const badges = [];
+    if (OWN_PRODUCT_IDS.has(pid)) {
+      badges.push(
+        `<span class="badge-own">${escapeHtml(text.web_product_badge_own || "Own product")}</span>`,
+      );
+    }
+    if (status) {
+      badges.push(`<span class="badge-status">${escapeHtml(status)}</span>`);
+    }
+    if (coverSub) {
+      badges.push(`<span class="badge-cat">${escapeHtml(coverSub)}</span>`);
+    }
+
+    const blocks = [];
+    if (problem) {
+      blocks.push(
+        `<div class="product-block"><span class="block-label">${escapeHtml(
+          text.web_product_problem_label || "Task solved",
+        )}</span><p>${escapeHtml(problem)}</p></div>`,
+      );
+    }
+    if (features.length) {
+      blocks.push(
+        `<div class="product-block"><span class="block-label">${escapeHtml(
+          text.web_product_built_label || "What is built",
+        )}</span><ul class="product-features">${features
+          .map((item) => `<li>${svg("tick")}<span>${escapeHtml(item)}</span></li>`)
+          .join("")}</ul></div>`,
+      );
+    }
+    if (integrations.length) {
+      blocks.push(
+        `<div class="product-block"><span class="block-label">${escapeHtml(
+          text.web_product_tech_label || "Capabilities & integrations",
+        )}</span><div class="product-chips">${integrations
+          .map((chip) => `<span class="tech-chip">${escapeHtml(chip)}</span>`)
+          .join("")}</div></div>`,
+      );
+    }
+    if (benefit) {
+      blocks.push(
+        `<div class="product-benefit"><span class="block-label">${escapeHtml(
+          text.web_product_value_label || text.benefit_label || "Practical value",
+        )}</span><p>${escapeHtml(benefit)}</p></div>`,
+      );
+    }
+
+    const footerHtml = url
+      ? `<div class="product-footer"><a class="product-link" href="${escapeHtml(url)}" target="_blank" rel="noopener"><span>${escapeHtml(actionLabel)}</span><span class="product-host">${escapeHtml(host(url))}${svg("out")}</span></a></div>`
       : "";
-    return `
-      <div class="card prod">
-        ${shot}
-        <div class="info">
-          <div class="name"><b>${escapeHtml(product.name || "Project")}</b>${projectLink}</div>
-          <div class="tag">${escapeHtml(product.tag || product.coverSub || "")}</div>
-          <ul>${features
-            .map((feature) => `<li>${svg("tick")}<span>${escapeHtml(feature)}</span></li>`)
-            .join("")}</ul>
-          ${
-            product.benefit
-              ? `<div class="benefit"><span class="label">${escapeHtml(
-                  text.benefit_label || "Business value",
-                )}</span>${escapeHtml(product.benefit)}</div>`
-              : ""
-          }
-        </div>
-      </div>`;
+
+    const titleHtml = url
+      ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(name)}</a>`
+      : escapeHtml(name);
+    const tagHtml = tag ? `<p class="product-tag">${escapeHtml(tag)}</p>` : "";
+
+    return `<article class="product-card" data-product-id="${escapeHtml(pid)}" data-accent="${escapeHtml(badgeColor)}"><div class="product-media">${mediaInner}</div><div class="product-body"><div class="product-badges">${badges.join("")}</div><div class="product-head"><h3>${titleHtml}</h3>${tagHtml}</div><div class="product-details">${blocks.join("")}</div>${footerHtml}</div></article>`;
   }
 
-  function coverPill(product) {
+  function heroProductPill(product) {
     const url = normalizeUrl(product.url);
     const color = ["r", "m", "f"].includes(product.badgeColor)
       ? product.badgeColor
       : "r";
-    const subtitle = [product.coverSub, host(url)].filter(Boolean).join(" · ");
     const tag = url ? "a" : "div";
-    const href = url ? ` href="${escapeHtml(url)}" target="_blank" rel="noopener"` : "";
-    return `<${tag} class="pill"${href}><span class="pm ${color}">${escapeHtml(
-      (product.name || "P").slice(0, 1).toUpperCase(),
-    )}</span><span><b>${escapeHtml(product.name || "Project")}</b><small>${escapeHtml(
-      subtitle,
-    )}</small></span>${svg("out")}</${tag}>`;
-  }
-
-  function coverMorePill(count, text) {
-    return `<a class="pill pill-more" href="#products"><span class="pm">+${count}</span><span><b>${escapeHtml(
-      text.ui_more_projects || "More projects",
-    )}</b><small>${escapeHtml(
-      text.ui_view_portfolio || "View portfolio",
-    )}</small></span>${svg("out")}</a>`;
-  }
-
-  function contactRow(kind, value, text) {
-    if (!String(value || "").trim()) return "";
-    const labels = text.contact_labels || {};
-    const placeholders = text.contact_placeholders || {};
-    const href = contactHref(kind, value);
-    const tag = href ? "a" : "div";
-    const link = href
-      ? ` href="${escapeHtml(href)}" target="_blank" rel="noopener"`
+    const attrs = url
+      ? ` href="${escapeHtml(url)}" target="_blank" rel="noopener"`
       : "";
-    return `<${tag} class="contact"${link}><div class="ci">${svg(
-      kind,
-    )}</div><div><small>${escapeHtml(
+    return `<${tag} class="hero-product-pill"${attrs}><span class="pill-dot pill-dot-${color}"></span><span class="pill-copy"><strong>${escapeHtml(
+      product.name || "Project",
+    )}</strong><small>${escapeHtml(
+      product.coverSub || host(url) || "",
+    )}</small></span>${url ? svg("out") : ""}</${tag}>`;
+  }
+
+  function directContactCard(kind, value, text) {
+    const clean = String(value || "").trim();
+    const href = contactHref(kind, clean);
+    if (!clean || !href) return "";
+    const labels = text?.contact_labels || {};
+    const ext = kind !== "email" ? ' target="_blank" rel="noopener"' : "";
+    return `<a class="direct-contact-card" data-contact-kind="${escapeHtml(kind)}" href="${escapeHtml(href)}"${ext}><span class="direct-contact-icon">${svg(kind)}</span><span class="direct-contact-copy"><small>${escapeHtml(
       labels[kind] || kind,
-    )}</small><b class="${value ? "" : "ph"}">${escapeHtml(
-      value || placeholders[kind] || "",
-    )}</b></div></${tag}>`;
+    )}</small><strong>${escapeHtml(clean)}</strong></span><span class="direct-contact-arrow">${svg("out")}</span></a>`;
   }
 
   function renderProfile(nextProfile) {
     profile = nextProfile;
     const brand = profile.brand?.trim() || profile.descriptor;
-    const studioLabel = profile.text?.brand_submark || profile.docLabel;
-    const webTitle = studioLabel
-      ? studioLabel.charAt(0).toUpperCase() + studioLabel.slice(1)
-      : profile.docLabel;
+    const metaTitle =
+      profile.text?.web_meta_title ||
+      profile.text?.brand_submark ||
+      profile.docLabel;
     document
-      .querySelectorAll(
-        ".mark .brand-name, .mark > span:not(.submark), .language-gate-brand > span",
-      )
+      .querySelectorAll(".mark .brand-name, .mark > span:not(.submark)")
       .forEach((node) => {
         node.textContent = brand;
       });
-    document.title = `${brand} — ${webTitle}`;
-    renderBrandLogo(profile.logo);
+    document.title = `${brand} — ${metaTitle}`;
+    renderBrandHeaderAndLogo(brand, profile.logo);
     updateSeoMetadata(brand);
-
     renderEditableText();
-    const coverRow = document.querySelector(".cover .products .row");
-    if (coverRow) {
-      const visibleProducts = profile.products.slice(0, 3);
-      const remaining = profile.products.length - visibleProducts.length;
-      coverRow.innerHTML =
-        visibleProducts.map(coverPill).join("") +
-        (remaining
-          ? coverMorePill(remaining, profile.text || {})
-          : "");
-    }
-    renderPortfolioPages();
+    renderHeroProducts();
+    renderPortfolioGrid();
     renderContacts();
-    renderFooters();
-    renumberPages();
-    updateWhatsAppButton();
-    rescaleDeck();
   }
 
-  function renderBrandLogo(path) {
+  function renderBrandHeaderAndLogo(brand, path) {
     const source = logoSource(path);
-    document.querySelectorAll(".mark, .language-gate-brand").forEach((host) => {
-      let image = host.querySelector(".brand-logo");
+    const webBrand = document.querySelector(".web-brand");
+    if (webBrand) {
+      webBrand.setAttribute(
+        "aria-label",
+        `${brand} — ${profile.text?.brand_submark || "software product studio"}`,
+      );
+      const defaultLockup = webBrand.querySelector(".brand-lockup");
+      const fallbackText = webBrand.querySelector(".web-brand-fallback");
+      let customLogo = webBrand.querySelector(".brand-logo-custom");
+
+      if (source) {
+        if (!customLogo) {
+          customLogo = document.createElement("img");
+          customLogo.className = "brand-logo-custom";
+          customLogo.alt = "";
+          webBrand.prepend(customLogo);
+        }
+        customLogo.src = source;
+        customLogo.hidden = false;
+        if (defaultLockup) defaultLockup.hidden = true;
+        if (fallbackText) {
+          fallbackText.textContent = brand;
+          fallbackText.hidden = false;
+        }
+      } else {
+        if (customLogo) customLogo.hidden = true;
+        const isDefaultBrand = brand.toLowerCase() === "xcombine";
+        if (defaultLockup) defaultLockup.hidden = !isDefaultBrand;
+        if (fallbackText) {
+          fallbackText.textContent = brand;
+          fallbackText.hidden = isDefaultBrand;
+        }
+      }
+    }
+
+    document.querySelectorAll(".mark").forEach((markNode) => {
+      let image = markNode.querySelector(".brand-logo");
       if (!source) return;
       if (!image) {
         image = document.createElement("img");
         image.className = "brand-logo";
         image.alt = "";
-        const svg = host.querySelector("svg");
-        if (svg) svg.replaceWith(image);
-        else host.prepend(image);
+        const svgNode = markNode.querySelector("svg");
+        if (svgNode) svgNode.replaceWith(image);
+        else markNode.prepend(image);
       }
       image.src = source;
     });
-    if (source) {
-      const icon = document.querySelector('link[rel="icon"]');
-      if (icon) icon.href = source;
-    }
   }
 
   function updateSeoMetadata(brand) {
-    const description = profile.text?.cover_lead || "";
+    const description =
+      profile.text?.web_meta_desc || profile.text?.cover_lead || "";
+    const metaTitle =
+      profile.text?.web_meta_title ||
+      profile.text?.brand_submark ||
+      profile.docLabel;
     const values = {
       "meta[name='description']": description,
       "meta[property='og:site_name']": brand,
       "meta[property='og:description']": description,
       "meta[name='twitter:description']": description,
-      "meta[property='og:title']": `${brand} — ${profile.text?.brand_submark || profile.docLabel}`,
-      "meta[name='twitter:title']": `${brand} — ${profile.text?.brand_submark || profile.docLabel}`,
+      "meta[property='og:title']": `${brand} — ${metaTitle}`,
+      "meta[name='twitter:title']": `${brand} — ${metaTitle}`,
     };
     Object.entries(values).forEach(([selector, value]) => {
       const node = document.querySelector(selector);
@@ -377,213 +456,65 @@
       }
       schemaNode.textContent = JSON.stringify(schema);
     } catch {
-      // Keep the static structured data if an administrator supplies odd content.
+      // Preserve static JSON-LD if parsing fails.
     }
   }
 
   function renderEditableText() {
     const text = profile.text || {};
-    const setText = (selector, value) => {
-      const node = document.querySelector(selector);
-      if (node && typeof value === "string") node.textContent = value;
-    };
-    const setEyebrow = (selector, value) => {
-      const node = document.querySelector(selector);
-      if (node && typeof value === "string") {
-        node.innerHTML = `<span class="dot"></span>${escapeHtml(value)}`;
+    const submark = document.querySelector(".mark .submark");
+    if (submark && typeof text.brand_submark === "string") {
+      submark.textContent = text.brand_submark;
+    }
+    document.querySelectorAll("[data-web-text]").forEach((node) => {
+      const key = node.dataset.webText;
+      const val = text[key];
+      if (typeof val === "string" && val.trim()) {
+        node.textContent = val;
       }
-    };
-
-    setText(".mark .submark", text.brand_submark);
-    const coverChip = document.querySelector(".cover .chip");
-    if (coverChip && typeof text.cover_chip === "string") {
-      coverChip.innerHTML = `<span class="dot"></span>${escapeHtml(text.cover_chip)}`;
-    }
-    setText(".cover [data-cover-eyebrow]", text.cover_eyebrow);
-    const coverTitle = document.querySelector(".cover .h1");
-    if (coverTitle && text.cover_title_a && text.cover_title_b) {
-      coverTitle.innerHTML = `${escapeHtml(text.cover_title_a)}<br><span class="grad">${escapeHtml(text.cover_title_b)}</span>`;
-      coverTitle.classList.toggle(
-        "long",
-        (text.cover_title_a + text.cover_title_b).length > 44,
-      );
-    }
-    setText(".cover .sub", text.cover_sub);
-    setText(".cover .lead", text.cover_lead);
-    setText(".cover .products > .label", text.cover_products_label);
-    setText(".cover [data-cover-cta-primary]", text.cover_cta_primary);
-    setText(".cover [data-cover-cta-secondary]", text.cover_cta_secondary);
-    setText(".cover [data-cover-trust]", text.cover_trust);
-
-    setEyebrow(".p2 .top .eyebrow", text.p2_eyebrow);
-    const aboutTitle = document.querySelector(".p2 .head h2");
-    if (aboutTitle && text.p2_title_a && text.p2_title_b) {
-      aboutTitle.innerHTML = `${escapeHtml(text.p2_title_a)}<br><span class="grad">${escapeHtml(text.p2_title_b)}</span>`;
-    }
-    setText(".p2 .head .lead", text.p2_lead);
-    setText(".p2 .problems > .label", text.p2_problems_label);
-    setText(".p2 .flowcard > .label", text.p2_flow_label);
-    setText(".p2 .cmpcard > .label", text.p2_cmp_label);
-
-    setEyebrow(".p4 .top .eyebrow", text.p4_eyebrow);
-    setText(".p4 .head h2", text.p4_title);
-    setText(".p4 .head .lead", text.p4_lead);
-    document.querySelectorAll(".p4 .svc .ex b").forEach((node) => {
-      if (text.example_label) node.textContent = text.example_label;
     });
-
-    setEyebrow(".p5 .top .eyebrow", text.p5_eyebrow);
-    const whyTitle = document.querySelector(".p5 .leftcol h2");
-    if (whyTitle && text.p5_title_a && text.p5_title_b) {
-      whyTitle.innerHTML = `${escapeHtml(text.p5_title_a)}<br><span class="grad">${escapeHtml(text.p5_title_b)}</span>`;
-    }
-    setText(".p5 .leftcol .lead", text.p5_lead);
-    setText(".p5 .phases > .label", text.p5_phases_label);
-
-    setEyebrow(".p6 .top .eyebrow", text.p6_eyebrow);
-    setText(".p6 .title h2", text.p6_title);
-    setText(".p6 .models > .label", text.models_label);
-    const cta = document.querySelector(".p6 .cta .q");
-    if (cta && typeof text.cta_a === "string" && typeof text.cta_b === "string") {
-      cta.innerHTML = `${escapeHtml(text.cta_a)} <span class="grad">${escapeHtml(text.cta_b)}</span>`;
-    }
-    setText(".p6 .cta .note", text.cta_note);
   }
 
-  function renderPortfolioPages() {
-    const firstPage = document.querySelector("[data-product-page]");
-    if (!firstPage) return;
-    document
-      .querySelectorAll("[data-product-page]")
-      .forEach((page, index) => {
-        if (index > 0) page.remove();
-      });
-
+  function renderHeroProducts() {
+    const list = document.getElementById("hero-products-list");
+    if (!list) return;
     const products = profile.products || [];
-    const chunks = balancedChunks(products, MAX_PRODUCTS_PER_PAGE);
-
-    let previous = firstPage;
-    chunks.forEach((chunk, index) => {
-      const page = index === 0 ? firstPage : firstPage.cloneNode(true);
-      if (index > 0) previous.after(page);
-      previous = page;
-      page.dataset.productPage = String(index);
-      if (index === 0) page.id = "products";
-      else page.removeAttribute("id");
-
-      const eyebrow = page.querySelector(".top .eyebrow");
-      if (eyebrow) {
-        portraitEyebrow(eyebrow, profile.text.p3_eyebrow, index);
-      }
-      const heading = page.querySelector(".head h2");
-      if (heading) {
-        heading.textContent =
-          index === 0
-            ? profile.text.p3_title
-            : profile.text.p3_title_continued || profile.text.p3_title;
-      }
-      const cards = page.querySelector(".cards");
-      if (cards) {
-        const columns = Math.max(1, chunk.length);
-        cards.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
-        cards.innerHTML = chunk.length
-          ? chunk.map((product) => productCard(product, profile.text)).join("")
-          : `<div class="portfolio-empty"><b>${escapeHtml(
-              profile.text.p3_title || "Portfolio",
-            )}</b><span>${escapeHtml(ui.empty)}</span></div>`;
-      }
-    });
-  }
-
-  function portraitEyebrow(node, text, index) {
-    node.innerHTML = `<span class="dot"></span>${escapeHtml(
-      text + (index ? ` · ${index + 1}` : ""),
-    )}`;
-  }
-
-  function balancedChunks(items, pageSize) {
-    if (!items.length) return [[]];
-    const pageCount = Math.ceil(items.length / pageSize);
-    const baseSize = Math.floor(items.length / pageCount);
-    const extra = items.length % pageCount;
-    const chunks = [];
-    let cursor = 0;
-    for (let index = 0; index < pageCount; index += 1) {
-      const size = baseSize + (index < extra ? 1 : 0);
-      chunks.push(items.slice(cursor, cursor + size));
-      cursor += size;
+    const shown = products.slice(0, 3);
+    const extra = products.length - shown.length;
+    let html = shown.map(heroProductPill).join("");
+    if (extra > 0) {
+      html += `<a class="hero-product-pill" href="#products"><span class="pill-dot"></span><span class="pill-copy"><strong>+${extra} ${escapeHtml(
+        profile.text?.ui_more_projects || "More",
+      )}</strong><small>${escapeHtml(
+        profile.text?.ui_view_portfolio || "Portfolio",
+      )}</small></span>${svg("out")}</a>`;
     }
-    return chunks;
+    list.innerHTML = html;
+  }
+
+  function renderPortfolioGrid() {
+    const grid = document.getElementById("portfolio-grid");
+    if (!grid) return;
+    const products = profile.products || [];
+    if (!products.length) {
+      grid.innerHTML = `<div class="portfolio-empty"><b>${escapeHtml(
+        profile.text?.web_products_title || "Portfolio",
+      )}</b><span>${escapeHtml(ui.empty)}</span></div>`;
+      return;
+    }
+    grid.innerHTML = products
+      .map((product) => webProductCard(product, profile.text || {}))
+      .join("");
   }
 
   function renderContacts() {
-    const contacts = document.querySelector(".p6 .contacts");
-    if (!contacts) return;
-    contacts.innerHTML = ["whatsapp", "telegram", "email", "website"]
+    const container = document.getElementById("direct-contacts");
+    if (!container) return;
+    container.innerHTML = ["telegram", "whatsapp", "email"]
       .map((kind) =>
-        contactRow(kind, profile.contacts?.[kind] || "", profile.text),
+        directContactCard(kind, profile.contacts?.[kind] || "", profile.text),
       )
       .join("");
-  }
-
-  function footerLinks() {
-    const shown = (profile.products || []).slice(0, 4);
-    let html = shown
-      .map((product) => {
-        const url = normalizeUrl(product.url);
-        return url
-          ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(
-              host(url),
-            )}</a>`
-          : "";
-      })
-      .join("");
-    const hidden = (profile.products || []).length - shown.length;
-    if (hidden > 0) html += `<span class="links-more">+${hidden}</span>`;
-    return html;
-  }
-
-  function renderFooters() {
-    document.querySelectorAll(".foot .links").forEach((node) => {
-      node.innerHTML = footerLinks();
-    });
-  }
-
-  function renumberPages() {
-    const pages = Array.from(document.querySelectorAll(".deck-container .page"));
-    pages.forEach((page, index) => {
-      const number = page.querySelector(".foot .num");
-      if (number) number.textContent = `${String(index + 1).padStart(2, "0")} / ${String(pages.length).padStart(2, "0")}`;
-    });
-  }
-
-  function updateWhatsAppButton() {
-    const button = document.getElementById("whatsapp-cta");
-    if (!button) return;
-    const href = contactHref("whatsapp", profile.contacts?.whatsapp);
-    button.hidden = !href;
-    if (href) button.href = href;
-  }
-
-  function rescaleDeck() {
-    if (typeof window.rescaleProfileDeck === "function") {
-      window.rescaleProfileDeck();
-      return;
-    }
-    const width = window.innerWidth;
-    const pages = document.querySelectorAll(".deck-container .page");
-    if (width >= 1320 || width < 900) {
-      pages.forEach((page) => {
-        page.style.transform = "none";
-        page.style.marginBottom = "0";
-      });
-      return;
-    }
-    const scale = (width - (width < 768 ? 24 : 32)) / 1280;
-    pages.forEach((page) => {
-      page.style.transform = `scale(${scale})`;
-      page.style.marginBottom = `${-(720 * (1 - scale))}px`;
-    });
   }
 
   function openEditor() {
@@ -650,9 +581,17 @@
             .querySelector('[data-field="status"]')
             .value.trim(),
           tag: node.querySelector('[data-field="tag"]').value.trim(),
+          problem:
+            node.querySelector('[data-field="problem"]')?.value.trim() || "",
           features: node
             .querySelector('[data-field="features"]')
             .value.split("\n")
+            .map((line) => line.trim())
+            .filter(Boolean),
+          integrations: (
+            node.querySelector('[data-field="integrations"]')?.value || ""
+          )
+            .split(/[\n,]+/)
             .map((line) => line.trim())
             .filter(Boolean),
           benefit: node
@@ -707,11 +646,22 @@
               product.tag || "",
             )}" maxlength="120"></label>
           </div>
+          <label>${escapeHtml(ui.problem)}
+            <textarea data-field="problem" rows="2">${escapeHtml(
+              product.problem || "",
+            )}</textarea>
+          </label>
           <label>${escapeHtml(ui.features)}
             <textarea data-field="features" rows="4">${escapeHtml(
               (product.features || []).join("\n"),
             )}</textarea>
             <small>${escapeHtml(ui.featuresHint)}</small>
+          </label>
+          <label>${escapeHtml(ui.integrations)}
+            <textarea data-field="integrations" rows="2">${escapeHtml(
+              (product.integrations || []).join(", "),
+            )}</textarea>
+            <small>${escapeHtml(ui.integrationsHint)}</small>
           </label>
           <label>${escapeHtml(ui.benefit)}
             <textarea data-field="benefit" rows="3">${escapeHtml(
@@ -753,7 +703,9 @@
       coverSub: "",
       status: "Live",
       tag: "",
+      problem: "",
       features: [],
+      integrations: [],
       benefit: "",
       badgeColor: ["r", "m", "f"][draft.products.length % 3],
       imageData: "",
@@ -902,8 +854,12 @@
         coverSub: String(product.coverSub || ""),
         status: String(product.status || "Live"),
         tag: String(product.tag || ""),
+        problem: String(product.problem || ""),
         features: Array.isArray(product.features)
           ? product.features.map(String)
+          : [],
+        integrations: Array.isArray(product.integrations)
+          ? product.integrations.map(String)
           : [],
         benefit: String(product.benefit || ""),
         badgeColor: ["r", "m", "f"].includes(product.badgeColor)
@@ -946,12 +902,35 @@
     showToast.timer = setTimeout(() => toast.classList.remove("visible"), 3200);
   }
 
+  function ensureDocxBundle() {
+    if (window.docx) return Promise.resolve(window.docx);
+    if (docxLoadPromise) return docxLoadPromise;
+    docxLoadPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "assets/docx.iife.js";
+      script.async = true;
+      script.onload = () => {
+        if (window.docx) resolve(window.docx);
+        else reject(new Error("Word builder failed to initialize"));
+      };
+      script.onerror = () => {
+        docxLoadPromise = null;
+        reject(new Error("Unable to load assets/docx.iife.js"));
+      };
+      document.head.appendChild(script);
+    });
+    return docxLoadPromise;
+  }
+
   async function downloadWord() {
     const button = document.getElementById("download-word");
-    const original = button.innerHTML;
-    button.disabled = true;
-    button.textContent = "Word…";
+    const original = button ? button.innerHTML : "";
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Word…";
+    }
     try {
+      await ensureDocxBundle();
       if (!window.docx) throw new Error("Word builder is unavailable");
       const blob = await buildWordDocument(profile);
       downloadBlob(
@@ -962,8 +941,10 @@
       console.error(error);
       window.alert("Не удалось сформировать Word. Обновите страницу и попробуйте ещё раз.");
     } finally {
-      button.disabled = false;
-      button.innerHTML = original;
+      if (button) {
+        button.disabled = false;
+        button.innerHTML = original;
+      }
     }
   }
 
@@ -1666,50 +1647,404 @@
         saveEditor();
       }
     });
-    window.addEventListener("resize", rescaleDeck);
+  }
+
+  function detectPreferredLanguage(supportedCodes) {
+    const ua = navigator.userAgent || "";
+    if (
+      /(bot|crawl|spider|slurp|lighthouse|facebookexternalhit|whatsapp|telegrambot|twitterbot|discordbot|preview)/i.test(
+        ua,
+      )
+    ) {
+      return null;
+    }
+    const candidates = Array.isArray(navigator.languages) && navigator.languages.length
+      ? navigator.languages
+      : [navigator.language || ""];
+    for (const raw of candidates) {
+      const code = String(raw || "")
+        .trim()
+        .toLowerCase()
+        .split(/[-_]/)[0];
+      if (!code) continue;
+      const mapped = code === "in" ? "id" : code === "ua" ? "uk" : code;
+      if (supportedCodes.has(mapped)) {
+        return mapped;
+      }
+    }
+    return null;
   }
 
   function initLanguageChooser() {
-    const gate = document.getElementById("language-gate");
     const select = document.getElementById("language-select");
-    if (!gate || !select) return;
-    const stored = localStorage.getItem(LANGUAGE_KEY);
+    if (!select) return;
+
+    const optionByCode = new Map();
+    Array.from(select.options).forEach((opt) => {
+      if (opt.dataset.code) optionByCode.set(opt.dataset.code, opt);
+    });
+    const supportedCodes = new Set(optionByCode.keys());
 
     select.addEventListener("change", () => {
       const option = select.options[select.selectedIndex];
-      localStorage.setItem(LANGUAGE_KEY, option?.dataset.code || baseConfig.lang);
-      window.location.href = select.value;
+      const nextCode = option?.dataset.code || baseConfig.lang;
+      try {
+        localStorage.setItem(LANGUAGE_KEY, nextCode);
+      } catch {
+        // Ignore storage restrictions in private contexts.
+      }
+      window.location.href = select.value + window.location.hash;
     });
 
-    gate.querySelectorAll("[data-language-choice]").forEach((choice) => {
-      choice.addEventListener("click", (event) => {
-        event.preventDefault();
-        localStorage.setItem(LANGUAGE_KEY, choice.dataset.languageChoice);
-        const target = choice.getAttribute("href");
-        if (choice.dataset.languageChoice === baseConfig.lang) {
-          gate.hidden = true;
-        } else {
-          window.location.href = target;
+    document.querySelectorAll("[data-lang-link]").forEach((link) => {
+      link.addEventListener("click", () => {
+        const nextCode = link.dataset.langLink;
+        if (!nextCode) return;
+        try {
+          localStorage.setItem(LANGUAGE_KEY, nextCode);
+        } catch {
+          // Ignore storage restrictions.
         }
       });
     });
 
-    if (!stored) {
-      gate.hidden = false;
-      document.body.classList.add("language-gate-open");
-      gate
-        .querySelector(`[data-language-choice="${baseConfig.lang}"]`)
-        ?.classList.add("current");
+    let stored = null;
+    try {
+      stored = localStorage.getItem(LANGUAGE_KEY);
+    } catch {
+      stored = null;
+    }
+
+    if (stored && supportedCodes.has(stored)) {
+      if (
+        baseConfig.lang === "en" &&
+        stored !== "en" &&
+        window.location.pathname === "/"
+      ) {
+        const targetOpt = optionByCode.get(stored);
+        if (targetOpt && serverMode) {
+          window.location.replace(targetOpt.value + window.location.hash);
+          return;
+        }
+      }
+      return;
+    }
+
+    if (baseConfig.lang !== "en") {
+      try {
+        localStorage.setItem(LANGUAGE_KEY, baseConfig.lang);
+      } catch {
+        // Ignore storage restrictions.
+      }
+      return;
+    }
+
+    const detected = detectPreferredLanguage(supportedCodes);
+    if (detected && detected !== "en" && serverMode) {
+      const targetOpt = optionByCode.get(detected);
+      if (targetOpt) {
+        try {
+          localStorage.setItem(LANGUAGE_KEY, detected);
+        } catch {
+          // Ignore storage restrictions.
+        }
+        window.location.replace(targetOpt.value + window.location.hash);
+      }
     }
   }
 
+  function initLeadForm() {
+    const form = document.getElementById("lead-form");
+    if (!form) return;
+
+    const messageInput = document.getElementById("lead-message");
+    const contactInput = document.getElementById("lead-contact");
+    const nameInput = document.getElementById("lead-name");
+    const honeypotInput = document.getElementById("lead-company-website");
+    const messageErr = document.getElementById("lead-message-error");
+    const contactErr = document.getElementById("lead-contact-error");
+    const alertBox = document.getElementById("lead-form-error");
+    const submitBtn = document.getElementById("lead-submit");
+    const submitLabel = submitBtn?.querySelector(".submit-label");
+    const successBox = document.getElementById("lead-success");
+    const resetBtn = document.getElementById("lead-reset");
+
+    const getSelectedChannel = () => {
+      const checked = form.querySelector('input[name="channel"]:checked');
+      return checked ? checked.value : "telegram";
+    };
+
+    const setFieldError = (input, errNode, msg) => {
+      if (!input || !errNode) return;
+      if (msg) {
+        input.setAttribute("aria-invalid", "true");
+        errNode.textContent = msg;
+        errNode.hidden = false;
+      } else {
+        input.removeAttribute("aria-invalid");
+        errNode.textContent = "";
+        errNode.hidden = true;
+      }
+    };
+
+    const setAlert = (msg) => {
+      if (!alertBox) return;
+      if (msg) {
+        alertBox.textContent = msg;
+        alertBox.hidden = false;
+      } else {
+        alertBox.textContent = "";
+        alertBox.hidden = true;
+      }
+    };
+
+    const updateChannelHints = () => {
+      if (!contactInput) return;
+      const channel = getSelectedChannel();
+      const placeholders = profile.text?.web_form_contact_placeholders || {};
+      if (placeholders[channel]) {
+        contactInput.placeholder = placeholders[channel];
+      }
+      if (channel === "email") {
+        contactInput.inputMode = "email";
+        contactInput.autocomplete = "email";
+      } else if (channel === "whatsapp") {
+        contactInput.inputMode = "tel";
+        contactInput.autocomplete = "tel";
+      } else {
+        contactInput.inputMode = "text";
+        contactInput.autocomplete = "tel";
+      }
+      setFieldError(contactInput, contactErr, "");
+    };
+
+    form.querySelectorAll('input[name="channel"]').forEach((radio) => {
+      radio.addEventListener("change", updateChannelHints);
+    });
+
+    messageInput?.addEventListener("input", () => {
+      if ((messageInput.value || "").trim().length >= 10) {
+        setFieldError(messageInput, messageErr, "");
+      }
+    });
+    contactInput?.addEventListener("input", () => {
+      if ((contactInput.value || "").trim()) {
+        setFieldError(contactInput, contactErr, "");
+      }
+    });
+
+    document.querySelectorAll("[data-service-topic]").forEach((trigger) => {
+      trigger.addEventListener("click", () => {
+        const topic = trigger.dataset.serviceTopic || "";
+        setTimeout(() => {
+          if (!messageInput) return;
+          if (!messageInput.value.trim() && topic) {
+            messageInput.value = `${topic}: `;
+          }
+          messageInput.focus();
+          const len = messageInput.value.length;
+          messageInput.setSelectionRange(len, len);
+        }, 120);
+      });
+    });
+
+    const validateForm = () => {
+      const t = profile.text || {};
+      const message = (messageInput?.value || "").trim();
+      const contact = (contactInput?.value || "").trim();
+      const channel = getSelectedChannel();
+      let valid = true;
+
+      if (message.length < 10) {
+        setFieldError(
+          messageInput,
+          messageErr,
+          t.web_form_err_task ||
+            "Please describe your task (at least 10 characters).",
+        );
+        valid = false;
+      } else {
+        setFieldError(messageInput, messageErr, "");
+      }
+
+      if (!contact) {
+        setFieldError(
+          contactInput,
+          contactErr,
+          t.web_form_err_contact || "Please enter your contact details.",
+        );
+        valid = false;
+      } else if (channel === "email") {
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(contact)) {
+          setFieldError(
+            contactInput,
+            contactErr,
+            t.web_form_err_email || "Please enter a valid email address.",
+          );
+          valid = false;
+        } else {
+          setFieldError(contactInput, contactErr, "");
+        }
+      } else if (channel === "whatsapp") {
+        const digits = contact.replace(/\D/g, "");
+        if (
+          !/^[+\d\s().-]{7,40}$/.test(contact) ||
+          digits.length < 7 ||
+          digits.length > 16
+        ) {
+          setFieldError(
+            contactInput,
+            contactErr,
+            t.web_form_err_phone || "Please enter a valid phone number.",
+          );
+          valid = false;
+        } else {
+          setFieldError(contactInput, contactErr, "");
+        }
+      } else {
+        const digits = contact.replace(/\D/g, "");
+        const okTg =
+          /^@?[A-Za-z0-9_]{3,64}$/.test(contact) ||
+          /^(?:https?:\/\/)?(?:t\.me|telegram\.me)\/[A-Za-z0-9_+]{3,64}\/?$/i.test(
+            contact,
+          ) ||
+          (/^[+\d\s().-]{7,40}$/.test(contact) &&
+            digits.length >= 7 &&
+            digits.length <= 16);
+        if (!okTg) {
+          setFieldError(
+            contactInput,
+            contactErr,
+            t.web_form_err_telegram ||
+              "Please enter a Telegram @username, t.me link or phone number.",
+          );
+          valid = false;
+        } else {
+          setFieldError(contactInput, contactErr, "");
+        }
+      }
+
+      return valid;
+    };
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      setAlert("");
+      if (!validateForm()) {
+        const firstInvalid = form.querySelector('[aria-invalid="true"]');
+        firstInvalid?.focus();
+        return;
+      }
+
+      const t = profile.text || {};
+      const defaultSubmitText =
+        t.web_form_submit || submitLabel?.textContent || "Discuss a project";
+      if (submitBtn) submitBtn.disabled = true;
+      if (submitLabel) {
+        submitLabel.textContent = t.web_form_sending || "Sending…";
+      }
+
+      try {
+        if (!serverMode) {
+          throw new Error("Offline preview");
+        }
+        const response = await fetch("/api/lead", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: (messageInput?.value || "").trim(),
+            channel: getSelectedChannel(),
+            contact: (contactInput?.value || "").trim(),
+            name: (nameInput?.value || "").trim(),
+            company_website: honeypotInput?.value || "",
+            lang: profile.lang || baseConfig.lang || "en",
+            page_url: window.location.pathname,
+            elapsed_ms: Math.max(0, Math.round(Date.now() - formLoadedAt)),
+          }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok) {
+          const code = data.code || "";
+          if (response.status === 429 || code === "rate_limited") {
+            setAlert(
+              t.web_form_err_rate ||
+                "Too many requests. Please wait a few minutes.",
+            );
+          } else if (code === "task_too_short") {
+            setFieldError(
+              messageInput,
+              messageErr,
+              t.web_form_err_task || data.error,
+            );
+            messageInput?.focus();
+          } else if (code === "invalid_email") {
+            setFieldError(
+              contactInput,
+              contactErr,
+              t.web_form_err_email || data.error,
+            );
+            contactInput?.focus();
+          } else if (code === "invalid_phone") {
+            setFieldError(
+              contactInput,
+              contactErr,
+              t.web_form_err_phone || data.error,
+            );
+            contactInput?.focus();
+          } else if (code === "invalid_telegram") {
+            setFieldError(
+              contactInput,
+              contactErr,
+              t.web_form_err_telegram || data.error,
+            );
+            contactInput?.focus();
+          } else {
+            setAlert(
+              t.web_form_err_generic ||
+                data.error ||
+                "Unable to submit right now.",
+            );
+          }
+          return;
+        }
+
+        form.hidden = true;
+        if (successBox) {
+          successBox.hidden = false;
+          resetBtn?.focus();
+        }
+      } catch {
+        setAlert(
+          t.web_form_err_generic ||
+            "Unable to submit right now. Please contact us via Telegram, WhatsApp or Email alongside this form.",
+        );
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+        if (submitLabel) submitLabel.textContent = defaultSubmitText;
+      }
+    });
+
+    resetBtn?.addEventListener("click", () => {
+      form.reset();
+      formLoadedAt = Date.now();
+      updateChannelHints();
+      setFieldError(messageInput, messageErr, "");
+      setFieldError(contactInput, contactErr, "");
+      setAlert("");
+      if (successBox) successBox.hidden = true;
+      form.hidden = false;
+      messageInput?.focus();
+    });
+  }
+
   async function init() {
+    initLanguageChooser();
     buildEditor();
     bindEvents();
     const published = await readPublishedProfile();
     profile = mergeProfile(baseConfig, store, published);
     renderProfile(profile);
-    initLanguageChooser();
+    initLeadForm();
     window.profileEditor = {
       open: openEditor,
       save: saveEditor,

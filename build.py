@@ -440,10 +440,10 @@ def build_pages(t, lang, img_prefix, page_size=3):
 
 
 def public_profile_data(lang):
-    """Serializable content used by the in-browser editor."""
+    """Serializable content used by the web interface and in-browser editor."""
     t = language_text(lang)
     return {
-        "version": 1,
+        "version": 2,
         "lang": lang,
         "brand": BRAND_NAME or t["descriptor"],
         "logo": "",
@@ -460,7 +460,9 @@ def public_profile_data(lang):
                 "coverSub": product_text(p, "cover_sub", lang),
                 "status": product_text(p, "status", lang) or "Live",
                 "tag": product_text(p, "tag", lang),
+                "problem": product_text(p, "problem", lang),
                 "features": list(product_text(p, "features", lang)),
+                "integrations": list(product_text(p, "integrations", lang)),
                 "benefit": product_text(p, "benefit", lang),
                 "actionLabel": p.get("action_label", ""),
                 "badgeColor": p.get("badge_color", "r"),
@@ -483,26 +485,155 @@ def render_html_pdf(lang):
 <body>{''.join(pages)}</body></html>"""
 
 
+OWN_PRODUCT_IDS = {"rieltix", "mapest", "forma"}
+
+
+def _render_web_product_card(product: dict, t: dict) -> str:
+    pid = product.get("id", "")
+    name = product.get("name", "")
+    url = product.get("url", "")
+    shot = product.get("shot", "")
+    status = product.get("status", "Live")
+    cover_sub = product.get("coverSub", "")
+    tag = product.get("tag", "")
+    problem = product.get("problem", "")
+    features = product.get("features") or []
+    integrations = product.get("integrations") or []
+    benefit = product.get("benefit", "")
+    action_label = product.get("actionLabel") or t.get("ui_open_product", "Open product")
+    badge_color = product.get("badgeColor", "r")
+
+    if shot:
+        media_inner = (
+            f'<img src="assets/web/{e(shot)}" '
+            f'alt="{e(name)} — {e(tag or cover_sub or name)}" '
+            f'width="1600" height="1000" loading="lazy" decoding="async">'
+        )
+    else:
+        monogram = e((name or "P")[:2].upper())
+        media_inner = f'<div class="product-monogram"><span>{monogram}</span></div>'
+
+    badges = []
+    if pid in OWN_PRODUCT_IDS:
+        badges.append(
+            f'<span class="badge-own">{e(t["web_product_badge_own"])}</span>'
+        )
+    if status:
+        badges.append(f'<span class="badge-status">{e(status)}</span>')
+    if cover_sub:
+        badges.append(f'<span class="badge-cat">{e(cover_sub)}</span>')
+
+    blocks = []
+    if problem:
+        blocks.append(
+            f'<div class="product-block">'
+            f'<span class="block-label">{e(t["web_product_problem_label"])}</span>'
+            f'<p>{e(problem)}</p>'
+            f'</div>'
+        )
+    if features:
+        items_html = "".join(
+            f'<li>{icon("tick")}<span>{e(feat)}</span></li>'
+            for feat in features
+        )
+        blocks.append(
+            f'<div class="product-block">'
+            f'<span class="block-label">{e(t["web_product_built_label"])}</span>'
+            f'<ul class="product-features">{items_html}</ul>'
+            f'</div>'
+        )
+    if integrations:
+        chips_html = "".join(
+            f'<span class="tech-chip">{e(chip)}</span>'
+            for chip in integrations
+        )
+        blocks.append(
+            f'<div class="product-block">'
+            f'<span class="block-label">{e(t["web_product_tech_label"])}</span>'
+            f'<div class="product-chips">{chips_html}</div>'
+            f'</div>'
+        )
+    if benefit:
+        blocks.append(
+            f'<div class="product-benefit">'
+            f'<span class="block-label">{e(t["web_product_value_label"])}</span>'
+            f'<p>{e(benefit)}</p>'
+            f'</div>'
+        )
+
+    footer_html = ""
+    if url:
+        footer_html = (
+            f'<div class="product-footer">'
+            f'<a class="product-link" href="{e(url)}" target="_blank" rel="noopener">'
+            f'<span>{e(action_label)}</span>'
+            f'<span class="product-host">{e(host(url))}{icon("out")}</span>'
+            f'</a>'
+            f'</div>'
+        )
+
+    title_html = (
+        f'<a href="{e(url)}" target="_blank" rel="noopener">{e(name)}</a>'
+        if url
+        else e(name)
+    )
+    tag_html = f'<p class="product-tag">{e(tag)}</p>' if tag else ""
+
+    return (
+        f'<article class="product-card" data-product-id="{e(pid)}" data-accent="{e(badge_color)}">'
+        f'<div class="product-media">{media_inner}</div>'
+        f'<div class="product-body">'
+        f'<div class="product-badges">{"".join(badges)}</div>'
+        f'<div class="product-head"><h3>{title_html}</h3>{tag_html}</div>'
+        f'<div class="product-details">{"".join(blocks)}</div>'
+        f'{footer_html}'
+        f'</div>'
+        f'</article>'
+    )
+
+
+def _render_direct_contacts(t: dict, contacts: dict) -> str:
+    labels = t.get("contact_labels", {})
+    cards = []
+    for kind in ("telegram", "whatsapp", "email"):
+        val = (contacts.get(kind) or "").strip()
+        href = contact_href(kind, val)
+        if not val or not href:
+            continue
+        ext_attrs = ' target="_blank" rel="noopener"' if kind != "email" else ""
+        cards.append(
+            f'<a class="direct-contact-card" data-contact-kind="{kind}" href="{e(href)}"{ext_attrs}>'
+            f'<span class="direct-contact-icon">{icon(kind)}</span>'
+            f'<span class="direct-contact-copy">'
+            f'<small>{e(labels.get(kind, kind.title()))}</small>'
+            f'<strong>{e(val)}</strong>'
+            f'</span>'
+            f'<span class="direct-contact-arrow">{icon("out")}</span>'
+            f'</a>'
+        )
+    return "".join(cards)
+
+
 def render_web_site(lang):
     t = language_text(lang)
     meta = LANGUAGES[lang]
-    pages = build_pages(t, lang, img_prefix="assets/web/")
+    profile_data = public_profile_data(lang)
     brand = BRAND_NAME or t["descriptor"]
-    submark = t.get("brand_submark", t["doc_label"])
-    web_title = submark[:1].upper() + submark[1:]
+    web_title = t["web_meta_title"]
     title = f"{brand} — {web_title}"
-    profile_json = json.dumps(public_profile_data(lang), ensure_ascii=False).replace("</", "<\\/")
+    meta_desc = t["web_meta_desc"]
+    profile_json = json.dumps(profile_data, ensure_ascii=False).replace("</", "<\\/")
     page_path = meta["html"] if lang != "en" else ""
     canonical = f"{PUBLIC_BASE_URL}/{page_path}"
     language_options = "".join(
-        f'<option value="{e(meta["html"])}" data-code="{code}"{" selected" if code == lang else ""}>'
-        f'{e(meta["native"])}</option>'
-        for code, meta in LANGUAGES.items()
+        f'<option value="{e(m["html"])}" data-code="{code}"{" selected" if code == lang else ""}>'
+        f'{e(m["native"])}</option>'
+        for code, m in LANGUAGES.items()
     )
     language_alternates = "".join(
         f'<link rel="alternate" hreflang="{code}" '
-        f'href="{PUBLIC_BASE_URL}/{meta["html"] if code != "en" else ""}">'
-        for code, meta in LANGUAGES.items()
+        f'href="{PUBLIC_BASE_URL}/{m["html"] if code != "en" else ""}">'
+        for code, m in LANGUAGES.items()
     )
     language_alternates += (
         f'<link rel="alternate" hreflang="x-default" href="{PUBLIC_BASE_URL}/">'
@@ -521,25 +652,25 @@ def render_web_site(lang):
         "@id": f"{PUBLIC_BASE_URL}/#organization",
         "name": brand,
         "url": f"{PUBLIC_BASE_URL}/",
-        "description": t["cover_lead"],
+        "description": meta_desc,
         "logo": f"{PUBLIC_BASE_URL}/assets/brand/xcombine-logo-color.png",
         "image": social_image,
         "areaServed": "Worldwide",
         "knowsLanguage": list(LANGUAGES),
-        "serviceType": [service[1] for service in t["services"]],
+        "serviceType": [svc[1] for svc in t["web_services_items"]],
         "hasOfferCatalog": {
             "@type": "OfferCatalog",
-            "name": t["p2_problems_label"],
+            "name": t["web_services_title"],
             "itemListElement": [
                 {
                     "@type": "Offer",
                     "itemOffered": {
                         "@type": "Service",
-                        "name": title,
-                        "description": body,
+                        "name": svc_title,
+                        "description": f"{svc_build} {svc_value}",
                     },
                 }
-                for title, body in t["p2_problems"]
+                for _, svc_title, _, svc_build, svc_value in t["web_services_items"]
             ],
         },
     }
@@ -551,7 +682,7 @@ def render_web_site(lang):
             "contactType": "sales",
             "url": CONTACTS["website"],
             "availableLanguage": [
-                meta["native"] for meta in LANGUAGES.values()
+                m["native"] for m in LANGUAGES.values()
             ],
         }
     organization_schema["sameAs"] = [
@@ -569,18 +700,84 @@ def render_web_site(lang):
         )
         if token
     )
-    language_cards = "".join(
-        f'<a class="language-choice" href="{e(meta["html"])}" data-language-choice="{code}">'
-        f'<span class="language-code">{e(meta["label"])}</span>'
-        f'<span><b>{e(meta["native"])}</b><small>{code.upper()}</small></span>'
-        f'{icon("out")}</a>'
-        for code, meta in LANGUAGES.items()
-    )
+
     web_brand = (
-        f'<a class="web-brand" href="{meta["html"]}" '
+        f'<a class="web-brand" href="{e(meta["html"])}" '
         f'aria-label="{e(brand)} — {e(t.get("brand_submark", "software product studio"))}">'
-        '<img class="brand-lockup" src="assets/brand/xcombine-logo-compact.svg" alt="">'
+        '<img class="brand-lockup" src="assets/brand/xcombine-logo-compact.svg" '
+        'width="164" height="32" alt="">'
+        f'<span class="web-brand-fallback" hidden>{e(brand)}</span>'
         '</a>'
+    )
+
+    hero_pillars_html = "".join(
+        f'<li>{icon("tick")}<span>{e(pillar)}</span></li>'
+        for pillar in t["web_hero_pillars"]
+    )
+    hero_products_html = "".join(
+        f'<a class="hero-product-pill" href="{e(p["url"])}" target="_blank" rel="noopener">'
+        f'<span class="pill-dot pill-dot-{e(p.get("badgeColor", "r"))}"></span>'
+        f'<span class="pill-copy"><strong>{e(p["name"])}</strong><small>{e(p["coverSub"])}</small></span>'
+        f'{icon("out")}'
+        f'</a>'
+        for p in profile_data["products"][:4]
+        if p.get("url")
+    )
+
+    services_html = "".join(
+        f'<article class="service-card">'
+        f'<div class="service-card-head">'
+        f'<span class="service-icon">{icon(svc_icon)}</span>'
+        f'<h3>{e(svc_title)}</h3>'
+        f'</div>'
+        f'<div class="service-card-body">'
+        f'<div class="service-row">'
+        f'<span class="block-label">{e(t["web_services_problem_label"])}</span>'
+        f'<p>{e(svc_problem)}</p>'
+        f'</div>'
+        f'<div class="service-row">'
+        f'<span class="block-label">{e(t["web_services_build_label"])}</span>'
+        f'<p>{e(svc_build)}</p>'
+        f'</div>'
+        f'<div class="service-row service-row-value">'
+        f'<span class="block-label">{e(t["web_services_value_label"])}</span>'
+        f'<p>{e(svc_value)}</p>'
+        f'</div>'
+        f'</div>'
+        f'<div class="service-card-foot">'
+        f'<a class="service-cta" href="#contact" data-service-topic="{e(svc_title)}">'
+        f'<span data-web-text="web_services_cta">{e(t["web_services_cta"])}</span>'
+        f'{icon("out")}'
+        f'</a>'
+        f'</div>'
+        f'</article>'
+        for svc_icon, svc_title, svc_problem, svc_build, svc_value in t["web_services_items"]
+    )
+
+    products_html = "".join(
+        _render_web_product_card(p, t) for p in profile_data["products"]
+    )
+
+    process_html = "".join(
+        f'<li class="process-step">'
+        f'<span class="step-num">0{idx}</span>'
+        f'<h3>{e(step_title)}</h3>'
+        f'<p>{e(step_desc)}</p>'
+        f'</li>'
+        for idx, (step_title, step_desc) in enumerate(t["web_process_steps"], start=1)
+    )
+
+    partner_stages_html = "".join(
+        f'<span class="partner-stage">{e(stage)}</span>'
+        for stage in t["web_partner_stages"]
+    )
+
+    direct_contacts_html = _render_direct_contacts(t, CONTACTS)
+    placeholders = t["web_form_contact_placeholders"]
+    footer_lang_links = "".join(
+        f'<a href="{e(m["html"])}" data-lang-link="{code}"'
+        f'{" aria-current=\"page\"" if code == lang else ""}>{e(m["native"])}</a>'
+        for code, m in LANGUAGES.items()
     )
 
     return f"""<!doctype html>
@@ -588,7 +785,7 @@ def render_web_site(lang):
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{e(title)}</title>
 <meta name="theme-color" content="#05080f">
-<meta name="description" content="{e(t['cover_lead'])}">
+<meta name="description" content="{e(meta_desc)}">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
 <meta name="googlebot" content="index,follow,max-image-preview:large,max-snippet:-1">
 <meta name="bingbot" content="index,follow,max-image-preview:large,max-snippet:-1">
@@ -602,7 +799,7 @@ def render_web_site(lang):
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{e(brand)}">
 <meta property="og:title" content="{e(title)}">
-<meta property="og:description" content="{e(t['cover_lead'])}">
+<meta property="og:description" content="{e(meta_desc)}">
 <meta property="og:url" content="{canonical}">
 <meta property="og:image" content="{social_image}">
 <meta property="og:image:type" content="image/png">
@@ -612,93 +809,284 @@ def render_web_site(lang):
 <meta property="og:locale" content="{og_locales[lang]}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{e(title)}">
-<meta name="twitter:description" content="{e(t['cover_lead'])}">
+<meta name="twitter:description" content="{e(meta_desc)}">
 <meta name="twitter:image" content="{social_image}">
 <meta name="twitter:image:alt" content="{e(brand)} — {e(web_title)}">
 {language_alternates}
 <link rel="alternate" type="text/markdown" href="llms.txt" title="AI-readable site summary">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css">
 <link rel="stylesheet" href="assets/web.css">
 <link rel="stylesheet" href="assets/editor.css">
 </head>
 <body>
 
+<a class="skip-link" href="#main-content">{e(t["ui_skip_to_content"])}</a>
+
 <header class="web-header">
   <div class="web-bar">
     {web_brand}
     <nav class="site-nav" aria-label="Primary navigation">
-      <a href="#products">{e(t.get("nav_products", "Products"))}</a>
-      <a href="#development">{e(t.get("nav_development", "Development"))}</a>
-      <a href="#partnership">{e(t.get("nav_partnership", "Partnership"))}</a>
-      <a href="#process">{e(t.get("nav_process", "How we work"))}</a>
+      <a href="#services" data-web-text="web_nav_services">{e(t["web_nav_services"])}</a>
+      <a href="#products" data-web-text="web_nav_products">{e(t["web_nav_products"])}</a>
+      <a href="#process" data-web-text="web_nav_process">{e(t["web_nav_process"])}</a>
+      <a href="#partnership" data-web-text="web_nav_partnership">{e(t["web_nav_partnership"])}</a>
     </nav>
     <div class="web-tools">
       <label class="language-select-wrap">
         <span class="sr-only">Language / Мова / Sprache / Idioma</span>
         <select id="language-select" aria-label="Language">{language_options}</select>
       </label>
-      <a class="nav-contact" href="#contact">{e(t.get("nav_contact", "Contact"))}{icon("out")}</a>
+      <a class="nav-contact" href="#contact"><span data-web-text="web_nav_cta">{e(t["web_nav_cta"])}</span></a>
     </div>
   </div>
 </header>
 
-<main class="deck-container">
-  {''.join(pages)}
+<main id="main-content" class="site-main">
+
+  <section class="hero-section" id="top">
+    <div class="site-shell hero-grid">
+      <div class="hero-copy">
+        <div class="section-eyebrow">
+          <span class="eyebrow-dot"></span>
+          <span data-web-text="web_hero_eyebrow">{e(t["web_hero_eyebrow"])}</span>
+        </div>
+        <h1>
+          <span data-web-text="web_hero_title">{e(t["web_hero_title"])}</span>
+          <span class="grad" data-web-text="web_hero_accent">{e(t["web_hero_accent"])}</span>
+        </h1>
+        <p class="hero-lead" data-web-text="web_hero_lead">{e(t["web_hero_lead"])}</p>
+        <ul class="hero-pillars">{hero_pillars_html}</ul>
+        <div class="hero-actions">
+          <a class="btn-primary" href="#contact">
+            <span data-web-text="web_hero_cta">{e(t["web_hero_cta"])}</span>
+            {icon("out")}
+          </a>
+          <a class="btn-ghost" href="#products" data-web-text="web_hero_secondary">{e(t["web_hero_secondary"])}</a>
+        </div>
+        <p class="hero-note" data-web-text="web_hero_note">{e(t["web_hero_note"])}</p>
+      </div>
+
+      <div class="hero-showcase">
+        <div class="showcase-window">
+          <div class="showcase-bar">
+            <div class="showcase-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            <span class="showcase-host">rieltix.com · CRM &amp; workflow</span>
+            <span class="showcase-live">{e(profile_data["products"][0]["status"])}</span>
+          </div>
+          <div class="showcase-shot">
+            <img src="assets/web/rieltix_crm.jpg" alt="Rieltix — {e(profile_data['products'][0]['tag'])}" width="1600" height="700" fetchpriority="high" decoding="async">
+          </div>
+        </div>
+        <div class="hero-live-strip">
+          <span class="strip-label" data-web-text="web_hero_live_label">{e(t["web_hero_live_label"])}</span>
+          <div class="hero-products-list" id="hero-products-list">{hero_products_html}</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="site-section" id="services">
+    <span id="development" class="legacy-anchor" aria-hidden="true"></span>
+    <div class="site-shell">
+      <div class="section-header">
+        <div class="section-eyebrow">
+          <span class="eyebrow-dot"></span>
+          <span data-web-text="web_services_eyebrow">{e(t["web_services_eyebrow"])}</span>
+        </div>
+        <h2 data-web-text="web_services_title">{e(t["web_services_title"])}</h2>
+        <p class="section-lead" data-web-text="web_services_lead">{e(t["web_services_lead"])}</p>
+      </div>
+      <div class="services-grid">{services_html}</div>
+    </div>
+  </section>
+
+  <section class="site-section site-section-alt" id="products">
+    <div class="site-shell">
+      <div class="section-header">
+        <div class="section-eyebrow">
+          <span class="eyebrow-dot"></span>
+          <span data-web-text="web_products_eyebrow">{e(t["web_products_eyebrow"])}</span>
+        </div>
+        <h2 data-web-text="web_products_title">{e(t["web_products_title"])}</h2>
+        <p class="section-lead" data-web-text="web_products_lead">{e(t["web_products_lead"])}</p>
+      </div>
+      <div class="products-grid" id="portfolio-grid">{products_html}</div>
+      <div class="section-cta-bar">
+        <p data-web-text="web_products_cta_bar_title">{e(t["web_products_cta_bar_title"])}</p>
+        <a class="btn-primary" href="#contact">
+          <span data-web-text="web_products_cta_bar_btn">{e(t["web_products_cta_bar_btn"])}</span>
+          {icon("out")}
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="site-section" id="process">
+    <div class="site-shell">
+      <div class="section-header">
+        <div class="section-eyebrow">
+          <span class="eyebrow-dot"></span>
+          <span data-web-text="web_process_eyebrow">{e(t["web_process_eyebrow"])}</span>
+        </div>
+        <h2 data-web-text="web_process_title">{e(t["web_process_title"])}</h2>
+        <p class="section-lead" data-web-text="web_process_lead">{e(t["web_process_lead"])}</p>
+      </div>
+      <ol class="process-grid">{process_html}</ol>
+    </div>
+  </section>
+
+  <section class="site-section site-section-compact" id="partnership">
+    <div class="site-shell">
+      <div class="partnership-banner">
+        <div class="partnership-copy">
+          <div class="section-eyebrow">
+            <span class="eyebrow-dot"></span>
+            <span data-web-text="web_partner_eyebrow">{e(t["web_partner_eyebrow"])}</span>
+          </div>
+          <h2 data-web-text="web_partner_title">{e(t["web_partner_title"])}</h2>
+          <p data-web-text="web_partner_lead">{e(t["web_partner_lead"])}</p>
+          <div class="partner-stages">{partner_stages_html}</div>
+        </div>
+        <div class="partnership-action">
+          <a class="btn-secondary" href="#contact" data-service-topic="{e(t['web_partner_eyebrow'])}">
+            <span data-web-text="web_partner_cta">{e(t["web_partner_cta"])}</span>
+            {icon("out")}
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="site-section contact-section" id="contact">
+    <div class="site-shell contact-grid">
+      <div class="contact-info">
+        <div class="section-eyebrow">
+          <span class="eyebrow-dot"></span>
+          <span data-web-text="web_contact_eyebrow">{e(t["web_contact_eyebrow"])}</span>
+        </div>
+        <h2 data-web-text="web_contact_title">{e(t["web_contact_title"])}</h2>
+        <p class="section-lead" data-web-text="web_contact_lead">{e(t["web_contact_lead"])}</p>
+
+        <div class="direct-contacts-wrap">
+          <span class="block-label">{e(t["web_contact_direct_label"])}</span>
+          <div class="direct-contacts" id="direct-contacts">{direct_contacts_html}</div>
+        </div>
+
+        <div class="contact-visual" aria-hidden="true">
+          <img src="assets/brand/xcombine-companion.svg" alt="" width="240" height="140" loading="lazy" decoding="async">
+        </div>
+      </div>
+
+      <div class="contact-form-card">
+        <h3 data-web-text="web_form_title">{e(t["web_form_title"])}</h3>
+
+        <form id="lead-form" class="lead-form" novalidate>
+          <div class="form-field">
+            <label for="lead-message">{e(t["web_form_task_label"])} <span class="req" aria-hidden="true">*</span></label>
+            <textarea id="lead-message" name="message" rows="4" required maxlength="4000" placeholder="{e(t["web_form_task_placeholder"])}" aria-describedby="lead-message-error"></textarea>
+            <p class="field-error" id="lead-message-error" role="alert" hidden></p>
+          </div>
+
+          <fieldset class="channel-fieldset">
+            <legend>{e(t["web_form_channel_label"])}</legend>
+            <div class="channel-options">
+              <label class="channel-option">
+                <input type="radio" name="channel" value="telegram" checked>
+                <span>{icon("telegram")}<b>Telegram</b></span>
+              </label>
+              <label class="channel-option">
+                <input type="radio" name="channel" value="whatsapp">
+                <span>{icon("whatsapp")}<b>WhatsApp</b></span>
+              </label>
+              <label class="channel-option">
+                <input type="radio" name="channel" value="email">
+                <span>{icon("email")}<b>Email</b></span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="form-field">
+            <label for="lead-contact">{e(t["web_form_contact_label"])} <span class="req" aria-hidden="true">*</span></label>
+            <input id="lead-contact" name="contact" type="text" required maxlength="200" autocomplete="tel" placeholder="{e(placeholders['telegram'])}" aria-describedby="lead-contact-error">
+            <p class="field-error" id="lead-contact-error" role="alert" hidden></p>
+          </div>
+
+          <div class="form-field">
+            <label for="lead-name">{e(t["web_form_name_label"])}</label>
+            <input id="lead-name" name="name" type="text" maxlength="120" autocomplete="name" placeholder="{e(t["web_form_name_placeholder"])}">
+          </div>
+
+          <div class="hp-field" aria-hidden="true">
+            <label for="lead-company-website">Website</label>
+            <input id="lead-company-website" name="company_website" type="text" tabindex="-1" autocomplete="off">
+          </div>
+
+          <div class="form-alert" id="lead-form-error" role="alert" hidden></div>
+
+          <button class="btn-primary btn-submit" type="submit" id="lead-submit">
+            <span class="submit-label" data-web-text="web_form_submit">{e(t["web_form_submit"])}</span>
+            {icon("out")}
+          </button>
+
+          <p class="form-note">{e(t["web_form_note"])}</p>
+        </form>
+
+        <div class="lead-success" id="lead-success" role="status" aria-live="polite" hidden>
+          <div class="lead-success-icon">{icon("check")}</div>
+          <h4>{e(t["web_form_success_title"])}</h4>
+          <p>{e(t["web_form_success_body"])}</p>
+          <button type="button" class="btn-ghost" id="lead-reset">{e(t["web_form_reset"])}</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <footer class="web-footer">
-  <div class="footer-copy">
-    <span class="footer-kicker">{e(t.get("export_title", "Company presentation"))}</span>
-    <p>{e(t.get("export_note", "Download the current multilingual PDF or editable Word document."))}</p>
-  </div>
-  <div class="footer-actions" role="group" aria-label="{e(t.get("export_title", "Company presentation"))}">
-    <a class="footer-action footer-action-primary" id="download-pdf" href="Company_Profile_{meta["file_suffix"]}.pdf" download="Company_Profile_{meta["file_suffix"]}.pdf" aria-label="{e(t.get("ui_download_pdf", "Download PDF"))}">
-      <span class="footer-action-icon">{icon("download")}</span><span>PDF</span>
-    </a>
-    <button class="footer-action" type="button" id="download-word" aria-label="Word">
-      <span class="footer-action-icon">{icon("download")}</span><span>Word</span>
-    </button>
+  <div class="site-shell footer-grid">
+    <div class="footer-brand-col">
+      {brand_mark(t)}
+      <p class="footer-summary" data-web-text="web_footer_summary">{e(t["web_footer_summary"])}</p>
+    </div>
+
+    <div class="footer-links-col">
+      <span class="footer-kicker">{e(t["web_footer_nav_label"])}</span>
+      <nav class="footer-nav" aria-label="Footer navigation">
+        <a href="#services" data-web-text="web_nav_services">{e(t["web_nav_services"])}</a>
+        <a href="#products" data-web-text="web_nav_products">{e(t["web_nav_products"])}</a>
+        <a href="#process" data-web-text="web_nav_process">{e(t["web_nav_process"])}</a>
+        <a href="#partnership" data-web-text="web_nav_partnership">{e(t["web_nav_partnership"])}</a>
+        <a href="#contact" data-web-text="web_nav_cta">{e(t["web_nav_cta"])}</a>
+      </nav>
+    </div>
+
+    <div class="footer-links-col">
+      <span class="footer-kicker">{e(t["web_footer_lang_label"])}</span>
+      <nav class="footer-nav footer-lang-nav" aria-label="Languages">
+        {footer_lang_links}
+      </nav>
+    </div>
+
+    <div class="footer-export-col">
+      <span class="footer-kicker">{e(t.get("export_title", "Company presentation"))}</span>
+      <p>{e(t.get("export_note", "Download the current multilingual PDF or editable Word document."))}</p>
+      <div class="footer-actions" role="group" aria-label="{e(t.get("export_title", "Company presentation"))}">
+        <a class="footer-action footer-action-primary" id="download-pdf" href="Company_Profile_{meta["file_suffix"]}.pdf" download="Company_Profile_{meta["file_suffix"]}.pdf" aria-label="{e(t.get("ui_download_pdf", "Download PDF"))}">
+          <span class="footer-action-icon">{icon("download")}</span><span>PDF</span>
+        </a>
+        <button class="footer-action" type="button" id="download-word" aria-label="Word">
+          <span class="footer-action-icon">{icon("download")}</span><span>Word</span>
+        </button>
+      </div>
+    </div>
   </div>
 </footer>
 
-<div class="language-gate" id="language-gate" hidden>
-  <div class="language-gate-card" role="dialog" aria-modal="true" aria-labelledby="language-gate-title">
-    <div class="language-gate-brand">{LOGO}<span>{e(brand)}</span></div>
-    <span class="language-gate-kicker">Choose language · Оберіть мову · Sprache wählen · Elige idioma</span>
-    <h2 id="language-gate-title">How would you like to view the site?</h2>
-    <p>Choose a language. You can change it at any time from the top menu.</p>
-    <div class="language-grid">{language_cards}</div>
-  </div>
-</div>
-
 <script id="profile-config" type="application/json">{profile_json}</script>
 <script id="organization-schema" type="application/ld+json">{schema_json}</script>
-<script src="assets/docx.iife.js"></script>
-<script src="assets/app.js"></script>
-<script>
-  function rescale() {{
-    const w = window.innerWidth;
-    const pages = document.querySelectorAll('.deck-container .page');
-    if (w >= 900 && w < 1320) {{
-      const scale = (w - 32) / 1280;
-      pages.forEach(p => {{
-        p.style.transform = `scale(${{scale}})`;
-        p.style.marginBottom = `${{-(720 * (1 - scale))}}px`;
-      }});
-    }} else {{
-      pages.forEach(p => {{
-        p.style.transform = 'none';
-        p.style.marginBottom = '0';
-      }});
-    }}
-  }}
-  window.rescaleProfileDeck = rescale;
-  window.addEventListener('resize', rescale);
-  window.addEventListener('load', rescale);
-  rescale();
-</script>
+<script src="assets/app.js" defer></script>
 
 </body></html>"""
 
@@ -756,6 +1144,7 @@ def write_seo_files():
                 "Allow: /",
                 "Disallow: /admin",
                 "Disallow: /api/admin/",
+                "Disallow: /api/lead",
                 "Disallow: /admin-static/",
                 "Disallow: /profile-",
                 "",
@@ -802,7 +1191,8 @@ def write_seo_files():
         for product in PRODUCTS
     )
     service_links = "\n".join(
-        f"- {title}: {body}" for _, title, body, _ in english["services"]
+        f"- {title}: {build_desc} ({value_desc})"
+        for _, title, _, build_desc, value_desc in english["web_services_items"]
     )
     contact_lines = [
         f"- Website: {CONTACTS['website']}" if CONTACTS.get("website") else "",
@@ -812,7 +1202,7 @@ def write_seo_files():
         [
             f"# {BRAND_NAME or english['descriptor']}",
             "",
-            f"> {english['descriptor']}. {english['cover_lead']}",
+            f"> {english['web_meta_desc']}",
             "",
             f"Canonical website: {PUBLIC_BASE_URL}/",
             f"Primary page: {PUBLIC_BASE_URL}/",
@@ -966,11 +1356,12 @@ async def build(preview=False):
         r"C:\Users\maxhy\.cache\codex-runtimes\codex-primary-runtime\dependencies"
         r"\node\node_modules\docx\dist\index.iife.js"
     )
-    if not docx_bundle.exists():
+    if docx_bundle.exists():
+        shutil.copy2(docx_bundle, site_assets / "docx.iife.js")
+    elif not (site_assets / "docx.iife.js").exists():
         raise FileNotFoundError(
-            "docx browser bundle is missing. Run this build from the Codex desktop workspace."
+            "docx browser bundle is missing (neither cached docx nor site/assets/docx.iife.js found)."
         )
-    shutil.copy2(docx_bundle, site_assets / "docx.iife.js")
     if (ROOT / "template" / "vercel.json").exists():
         shutil.copy2(ROOT / "template" / "vercel.json", SITE_DIR / "vercel.json")
 
@@ -978,8 +1369,12 @@ async def build(preview=False):
     admin_store = None
     if admin_store_path.exists():
         try:
-            admin_store = json.loads(admin_store_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+            from app import normalize_store
+
+            admin_store = normalize_store(
+                json.loads(admin_store_path.read_text(encoding="utf-8"))
+            )
+        except (OSError, ValueError, json.JSONDecodeError):
             admin_store = None
 
     # Render one language-specific landing page per registry entry. Existing
