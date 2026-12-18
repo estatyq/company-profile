@@ -2,204 +2,369 @@
 
 Canonical website: https://xcombine.xyz/
 
-This file contains the public marketing copy from all language versions.
+This file contains the public marketing copy, services, products, process, and engineering FAQ across all language versions.
 
 ## English (en)
 
 URL: https://xcombine.xyz/
 
+Meta title: Custom CRM, AI Assistants & Software Studio | xcombine
+
+Meta description: Engineering studio building custom CRM, WhatsApp & Telegram AI bots, API automation & SaaS. Makers of Rieltix, Mapest & Forma. Talk directly to engineers.
+
 Title: Your business has a problem. We build the solution.
 
 Summary: Explore ready-to-use software, order a custom solution, or help shape a new product built around your industry's needs.
 
-Products: Real products built for real operations.
+### Services
 
-Development: Software built around your operation. When ready-made tools do not fit, we design the system, integrations and automation around your actual process.
+- **AI Assistants & Bots**: Clients wait for replies outside working hours while managers spend hours answering repetitive questions and qualifying inquiries. Telegram, WhatsApp and website AI assistants that handle inquiries, qualify leads by your criteria and push structured records directly into your CRM. Instant 24/7 response for clients and clean, qualified requests delivered straight to your sales or support team.
+- **Business Process Automation**: Staff copy data by hand between chats, spreadsheets, payments and accounting tools, losing follow-ups and status updates. Direct API synchronization between services, automated reminders, document generation, status triggers and scheduled operational reports. Routine operations run automatically without human error, duplicate entry or forgotten tasks.
+- **CRM & Internal Systems**: Off-the-shelf CRMs either force rigid workflows or overload your team with features nobody uses, while spreadsheets stop scaling. Tailored CRM systems, deal pipelines, task and schedule management, role-based employee workspaces and owner dashboards. Every client, task and sale is tracked in one place — everyone knows the next step at any moment.
+- **Custom Web Platforms & SaaS**: Your business needs a dedicated digital service, client portal, marketplace or SaaS product that website builders cannot handle. Custom web applications, SaaS platforms, client and partner portals, interactive map catalogs and administrative back-offices. A fast, maintainable product owned by your business and connected directly to your operational logic.
 
-Working model: Start with a client problem. Build a product others need.. When the same need appears across companies, we validate a shared product and evolve it with early users.
+### Process
 
-Process: How we work.
+1. **Discuss the task** — You share what slows down your team or what product you want to launch. We clarify goals, users and existing tools.
+2. **Solution proposal** — We prepare a concrete architecture, feature scope, stages and commercial terms — or suggest a ready product if custom code isn’t needed.
+3. **Development** — We build the system, interfaces and integrations step by step with regular live demos so you see real progress.
+4. **Launch & support** — We deploy to production, help onboard your team, monitor stability and evolve the system as your business grows.
 
-### Rieltix
+### Products: Real products built for real operations.
+
+#### Rieltix
 
 CRM for real estate agencies
+
+Property listings, client inquiries and agent follow-ups get scattered across chats and spreadsheets as an agency grows.
+
+Features: Property and client database; Team tasks and calendar; Agency website with catalog and map; Telegram integration, workflow automation
 
 Agents see the next step for every client — nothing gets lost between chats and spreadsheets.
 
 URL: https://rieltix.com/
 
-### Mapest
+#### Mapest
 
 Property search & listings platform
+
+Buyers and renters waste hours checking duplicate, outdated property listings across disconnected sources without clear area filtering.
+
+Features: Listing aggregation and de-duplication; Interactive map with area selection; Structured catalog with detailed filters; Automatic data updates, Telegram alerts
 
 Large volumes of scattered data are collected, organized and kept up to date automatically.
 
 URL: https://mapest.app/
 
-### Forma
+#### Forma
 
 Smart document builder with AI
+
+Drafting letters, agreements and formal statements manually leads to formatting errors, slow edits and inconsistent documents.
+
+Features: Templates for letters, agreements, statements; Live editor with instant preview; AI help to improve and translate text; Digital signature, export to PDF and Word
 
 Less time on routine paperwork — and documents that look consistent every time.
 
 URL: https://forma.ink/
 
+### FAQ
+
+- **How are projects priced and what engagement models do you offer?** We work in three clear formats: fixed-scope milestones for well-defined builds, time-and-materials sprints for evolving systems, or licensing and product partnership for reusable tools. After a brief technical scoping call, you receive an architecture outline, stage breakdown, and exact budget before work begins.
+- **What is a realistic timeline to launch an MVP?** Focused Telegram or WhatsApp AI bots and API automations typically ship in 1–3 weeks. A custom CRM, client portal, or operational SaaS MVP takes 4–8 weeks, with weekly working builds deployed to staging so your team can test real flows early.
+- **Do we receive full source code and IP ownership?** Yes. For custom development, 100% of the source code, Git repository history, database schemas, and intellectual property transfer to your company upon payment — zero vendor lock-in. For shared product partnerships, ownership and licensing terms are defined in writing upfront.
+- **Can you integrate with our existing CRM, APIs, Telegram, and WhatsApp?** Yes. We build production integrations with Telegram Bot API, WhatsApp Business API, REST and GraphQL APIs, webhooks, payment gateways (Stripe and local banks), Google Sheets, accounting/ERP tools, and CRMs like HubSpot, Pipedrive, or custom databases.
+- **How do post-launch support, monitoring, and SLA work?** Every launch includes production deployment, automated error logging, team onboarding, and a warranty stabilization period. Afterward, you can choose an ongoing monthly support SLA for uptime monitoring and iterations, or request new features on demand.
+- **Which timezones and languages does your team work in?** We collaborate remotely with teams across Europe, the UK, North America, Ukraine, and Southeast Asia via structured async updates and scheduled calls. Communication, interfaces, and documentation are delivered in English, Ukrainian, Indonesian, German, and Spanish.
+
 ## Bahasa Indonesia (id)
 
 URL: https://xcombine.xyz/id.html
+
+Meta title: Software Khusus, CRM, Bot AI & Otomatisasi | xcombine
+
+Meta description: Studio software independen pembuat CRM khusus, bot AI WhatsApp & Telegram, integrasi API, dan SaaS. Pengembang Rieltix, Mapest & Forma. Diskusi langsung.
 
 Title: Ada masalah bisnis? Kami membangun solusinya.
 
 Summary: Jelajahi software siap pakai, pesan solusi khusus, atau bantu membentuk produk baru untuk kebutuhan industri Anda.
 
-Products: Produk nyata untuk operasional nyata.
+### Services
 
-Development: Software yang dibangun untuk operasional Anda. Saat aplikasi siap pakai tidak cocok, kami merancang sistem, integrasi, dan otomatisasi sesuai proses nyata Anda.
+- **Asisten AI & Bot**: Klien menunggu balasan di luar jam kerja sementara tim menghabiskan waktu menjawab pertanyaan berulang dan menyaring prospek. Asisten AI di WhatsApp, Telegram, dan chat website untuk menangani pertanyaan, kualifikasi prospek, serta mengirim data rapi langsung ke CRM. Respons instan 24/7 bagi pelanggan dan prospek yang sudah tersaring siap ditindaklanjuti tim Anda.
+- **Otomatisasi Proses Bisnis**: Staf memindahkan data secara manual antar chat, spreadsheet, pembayaran, dan laporan sehingga rawan salah dan terlewat. Sinkronisasi API antar layanan, pengingat otomatis, pembuatan dokumen, pemicu status, serta laporan operasional terjadwal. Operasi rutin berjalan otomatis tanpa salah ketik, data ganda, atau tugas yang terlupa.
+- **CRM & Sistem Internal**: CRM standar sering kaku atau terlalu rumit untuk dipakai tim sehari-hari, sementara spreadsheet mulai kewalahan. CRM khusus, pipeline penjualan, manajemen tugas & jadwal tim, hak akses per peran, serta dasbor pemantauan pemilik bisnis. Seluruh klien, tugas, dan penjualan terkontrol di satu layar — setiap anggota tim tahu langkah berikutnya.
+- **Platform Web & SaaS Khusus**: Bisnis membutuhkan layanan digital sendiri, portal klien, agregator, atau produk SaaS yang tidak bisa dibuat dengan builder biasa. Aplikasi web khusus, produk SaaS, portal klien & mitra, katalog peta interaktif, serta panel admin terintegrasi. Platform web cepat yang siap berkembang dan terhubung langsung dengan data operasional bisnis Anda.
 
-Working model: Mulai dari masalah klien. Bangun produk yang dibutuhkan banyak orang.. Saat kebutuhan yang sama muncul di banyak perusahaan, kami memvalidasi produk bersama dan mengembangkannya bersama pengguna awal.
+### Process
 
-Process: Cara kami bekerja.
+1. **Diskusi kebutuhan** — Anda menjelaskan kendala operasional atau ide produk. Kami memetakan tujuan, pengguna, dan aplikasi yang sudah ada.
+2. **Usulan solusi** — Kami menyusun arsitektur, cakupan fitur, tahapan kerja, dan penawaran — atau menyarankan produk siap pakai bila lebih tepat.
+3. **Pengembangan** — Kami membangun sistem, antarmuka, dan integrasi secara bertahap dengan demo berkala agar progres selalu terlihat.
+4. **Peluncuran & dukungan** — Kami meluncurkan ke produksi, membantu pelatihan tim, memantau stabilitas, dan mengembangkan sistem seiring bisnis tumbuh.
 
-### Rieltix
+### Products: Produk nyata untuk operasional nyata.
+
+#### Rieltix
 
 CRM untuk agen properti
+
+Data properti, permintaan klien, dan tindak lanjut agen sering tercecer di berbagai chat serta spreadsheet saat agensi berkembang.
+
+Features: Database properti dan klien; Tugas tim dan kalender; Website agen dengan katalog dan peta; Integrasi Telegram dan otomatisasi
 
 Agen selalu tahu langkah berikutnya untuk setiap klien — tidak ada yang terlewat di antara chat dan spreadsheet.
 
 URL: https://rieltix.com/
 
-### Mapest
+#### Mapest
 
 Platform pencarian dan iklan properti
+
+Pencari properti membuang waktu memeriksa iklan ganda dan tidak mutakhir dari berbagai sumber tanpa filter area yang jelas.
+
+Features: Listing digabung, tanpa duplikat; Peta interaktif dengan pilihan area; Katalog terstruktur dengan filter lengkap; Data diperbarui otomatis, notifikasi Telegram
 
 Data dalam jumlah besar dari berbagai sumber dikumpulkan, dirapikan, dan diperbarui secara otomatis.
 
 URL: https://mapest.app/
 
-### Forma
+#### Forma
 
 Pembuat dokumen pintar berbasis AI
+
+Menyusun surat, perjanjian, dan dokumen resmi secara manual rawan salah format, lambat direvisi, dan hasilnya tidak konsisten.
+
+Features: Template surat, perjanjian, dan pernyataan; Editor langsung dengan pratinjau instan; AI untuk memperbaiki dan menerjemahkan; Tanda tangan digital, ekspor PDF dan Word
 
 Lebih sedikit waktu untuk urusan administrasi — dokumen selalu tampil rapi dan seragam.
 
 URL: https://forma.ink/
 
+### FAQ
+
+- **Bagaimana skema biaya dan model kerja sama yang tersedia?** Kami menyediakan tiga model transparan: harga tetap per tahap (fixed-scope) untuk lingkup yang jelas, sprint time-and-materials untuk sistem yang terus berkembang, atau lisensi dan kemitraan produk. Setelah sesi scoping singkat, Anda menerima rancangan arsitektur, tahapan kerja, dan estimasi biaya tertulis sebelum pengerjaan dimulai.
+- **Berapa lama waktu realistis untuk meluncurkan MVP?** Bot AI WhatsApp atau Telegram serta otomatisasi API terfokus biasanya siap dalam 1–3 minggu. Sistem CRM khusus, portal klien, atau MVP platform SaaS membutuhkan 4–8 minggu dengan demo rutin setiap minggu di server staging agar tim Anda bisa menguji alur nyata sejak awal.
+- **Apakah kami mendapatkan penuh source code dan hak kekayaan intelektual (IP)?** Ya. Untuk proyek pengembangan khusus, 100% source code, riwayat repositori Git, struktur database, dan hak IP diserahkan penuh kepada perusahaan Anda setelah pelunasan — tanpa ketergantungan vendor. Untuk kemitraan produk bersama, kepemilikan dan skema lisensi disepakati tertulis sejak awal.
+- **Apakah bisa diintegrasikan dengan CRM, API, WhatsApp, dan Telegram yang sudah kami pakai?** Bisa. Kami membangun integrasi produksi untuk WhatsApp Business API, Telegram Bot API, REST dan GraphQL API, webhook, payment gateway, Google Sheets, sistem akuntansi/ERP, serta CRM seperti HubSpot, Pipedrive, maupun database internal Anda.
+- **Bagaimana dukungan pasca-peluncuran, pemantauan, dan SLA-nya?** Setiap peluncuran mencakup deployment ke server produksi, pemantauan error otomatis, pelatihan tim, dan masa garansi stabilisasi. Setelah itu, Anda bisa memilih paket dukungan bulanan dengan SLA pemantauan, atau memesan pengembangan fitur tambahan sesuai kebutuhan.
+- **Di zona waktu dan bahasa apa tim xcombine bekerja?** Kami bekerja secara remote bersama perusahaan di Asia Tenggara (termasuk Indonesia), Eropa, Inggris, dan Amerika Utara melalui pembaruan asinkron dan panggilan terjadwal. Komunikasi, antarmuka, dan dokumentasi tersedia dalam Bahasa Indonesia, Inggris, Ukraina, Jerman, dan Spanyol.
+
 ## Українська (uk)
 
 URL: https://xcombine.xyz/uk.html
+
+Meta title: Розробка CRM, ШІ-ботів та ПЗ на замовлення | xcombine
+
+Meta description: Інженерна студія: CRM на замовлення, ШІ-боти у Telegram і WhatsApp, API-автоматизація та SaaS. Творці Rieltix, Mapest і Forma. Обговоріть проєкт.
 
 Title: Проблема у вашому бізнесі? Ми створюємо рішення.
 
 Summary: Обирайте готове програмне забезпечення, замовляйте індивідуальне рішення або допоможіть створити продукт для потреб вашої галузі.
 
-Products: Реальні продукти для реальної роботи.
+### Services
 
-Development: Програмне забезпечення під вашу роботу. Коли готові інструменти не підходять, ми створюємо систему, інтеграції та автоматизацію навколо вашого реального процесу.
+- **ШІ-асистенти та боти**: Клієнти чекають на відповідь у неробочий час, а менеджери витрачають години на однотипні запитання та первинну кваліфікацію. ШІ-асистенти й боти у Telegram, WhatsApp і на сайті: обробляють звернення, кваліфікують заявки та передають готову картку клієнта в CRM. Миттєва відповідь 24/7 для клієнтів і вже підготовлені звернення для вашого відділу продажів чи підтримки.
+- **Автоматизація бізнес-процесів**: Співробітники вручну копіюють дані між месенджерами, таблицями, оплатами та обліком, втрачаючи статуси й домовленості. Пряма синхронізація сервісів через API, автоматичні нагадування, формування документів, контроль етапів і регулярні звіти. Рутинні операції виконуються самі — без помилок, дублювання та забутих задач.
+- **CRM та внутрішні системи**: Шаблонні CRM перевантажені зайвим або не лягають на ваш реальний процес продажів і операційної роботи, а таблиці вже не справляються. Індивідуальні CRM, воронки угод, керування задачами й графіками команди, ролі доступу та панелі контролю для керівника. Усі клієнти, задачі й продажі зібрані в одному місці — кожен працівник бачить наступний крок.
+- **Вебплатформи та SaaS**: Бізнесу потрібен власний онлайн-сервіс, клієнтський кабінет, агрегатор або SaaS-продукт, який неможливо зібрати на конструкторі. Індивідуальні вебзастосунки, SaaS-сервіси, особисті кабінети клієнтів і партнерів, каталоги з інтерактивними картами та адмін-панелі. Швидкий сучасний вебпродукт, інтегрований безпосередньо у ваші дані та бізнес-процеси.
 
-Working model: Почніть із проблеми клієнта. Створіть продукт, потрібний іншим.. Коли однакова потреба виникає в різних компаніях, ми перевіряємо спільний продукт і розвиваємо його разом із першими користувачами.
+### Process
 
-Process: Як ми працюємо.
+1. **Обговорення задачі** — Ви розповідаєте, де втрачається час або який сервіс потрібно запустити. Узгоджуємо цілі, ролі користувачів та поточні інструменти.
+2. **Пропозиція рішення** — Формуємо архітектуру, перелік функцій, етапи та умови реалізації — або пропонуємо готовий продукт, якщо індивідуальна розробка зайва.
+3. **Розробка** — Реалізуємо систему, інтерфейси та інтеграції ітераціями з робочими демо, щоб ви бачили реальний результат на кожному етапі.
+4. **Запуск і підтримка** — Розгортаємо систему в робочому середовищі, допомагаємо підключити команду, стежимо за стабільністю й розвиваємо продукт далі.
 
-### Rieltix
+### Products: Реальні продукти для реальної роботи.
+
+#### Rieltix
 
 CRM для агентств нерухомості
+
+Об’єкти, звернення клієнтів і завдання агентів губляться між чатами й таблицями, коли агентство зростає.
+
+Features: База об’єктів і клієнтів; Завдання команди й календар; Сайт агентства з каталогом і картою; Інтеграція з Telegram та автоматизація
 
 Агенти завжди бачать наступний крок для кожного клієнта — нічого не губиться між чатами й таблицями.
 
 URL: https://rieltix.com/
 
-### Mapest
+#### Mapest
 
 Платформа пошуку та оголошень нерухомості
+
+Покупці та орендарі витрачають години на дублікати й застарілі оголошення з різних джерел без зручного пошуку по районах.
+
+Features: Об’єднані оголошення без дублікатів; Інтерактивна карта з вибором району; Структурований каталог із детальними фільтрами; Автоматичне оновлення даних і сповіщення в Telegram
 
 Великі обсяги розрізнених даних збираються, упорядковуються та автоматично підтримуються в актуальному стані.
 
 URL: https://mapest.app/
 
-### Forma
+#### Forma
 
 Розумний конструктор документів зі ШІ
+
+Ручна підготовка листів, договорів і заяв забирає час, призводить до помилок форматування та різного вигляду документів.
+
+Features: Шаблони листів, договорів і заяв; Редактор із миттєвим попереднім переглядом; ШІ для покращення тексту й перекладу; Електронний підпис, експорт у PDF і Word
 
 Менше часу на рутинні документи — і завжди однакове охайне оформлення.
 
 URL: https://forma.ink/
 
+### FAQ
+
+- **Як формується вартість і які моделі співпраці ви пропонуєте?** Працюємо у трьох прозорих форматах: фіксована ціна за етапи (fixed-scope) для чіткого ТЗ, спринти time-and-materials для систем у розвитку або ліцензування та продуктове партнерство. Після короткого технічного розбору ви отримуєте схему архітектури, етапність і точний кошторис до початку робіт.
+- **Які реальні строки запуску MVP?** Точкові ШІ-боти для Telegram чи WhatsApp або API-автоматизації зазвичай запускаємо за 1–3 тижні. Індивідуальна CRM, клієнтський портал чи операційний SaaS MVP займає 4–8 тижнів із щотижневими робочими демо на staging-сервері.
+- **Чи отримуємо ми повний вихідний код і права інтелектуальної власності?** Так. У замовній розробці 100% вихідного коду, історії Git-репозиторію, структури бази даних і прав інтелектуальної власності переходять вашій компанії після оплати — без прив’язки до підрядника. У спільному продуктовому партнерстві права та умови фіксуємо письмово до старту.
+- **Чи можете інтегруватися з нашою CRM, API, Telegram і WhatsApp?** Так. Реалізуємо надійні інтеграції з Telegram Bot API, WhatsApp Business API, REST і GraphQL API, вебхуками, платіжними системами, Google Таблицями, обліковими/ERP-системами та CRM на кшталт HubSpot, Pipedrive або власних баз даних.
+- **Як працюють підтримка після запуску, моніторинг та SLA?** Кожен запуск включає розгортання в продакшені, автоматичне логування помилок, навчання команди та гарантійний період стабілізації. Далі ви можете обрати щомісячний пакет підтримки з SLA або замовляти доопрацювання за потреби.
+- **У яких часових поясах і якими мовами працює команда?** Співпрацюємо віддалено з компаніями з України, ЄС, Великої Британії, Північної Америки та Південно-Східної Азії — через структуровані асинхронні апдейти й заплановані дзвінки. Спілкуємося та створюємо інтерфейси й документацію українською, англійською, індонезійською, німецькою та іспанською.
+
 ## Deutsch (de)
 
 URL: https://xcombine.xyz/de.html
+
+Meta title: Individuelle Software, CRM & KI-Assistenten | xcombine
+
+Meta description: Softwarestudio für maßgeschneiderte CRM-Systeme, Telegram- & WhatsApp-KI-Bots, API-Automatisierung und SaaS. Entwickler von Rieltix, Mapest & Forma.
 
 Title: Ihr Unternehmen hat ein Problem. Wir entwickeln die Lösung.
 
 Summary: Nutzen Sie fertige Software, bestellen Sie eine individuelle Lösung oder gestalten Sie ein neues Produkt für die Anforderungen Ihrer Branche.
 
-Products: Echte Produkte für den realen Betrieb.
+### Services
 
-Development: Software für Ihren tatsächlichen Betrieb. Wenn Standardwerkzeuge nicht passen, gestalten wir System, Integrationen und Automatisierung entlang Ihres realen Prozesses.
+- **KI-Assistenten & Bots**: Kunden warten außerhalb der Geschäftszeiten auf Antworten, während Ihr Team täglich wiederkehrende Fragen beantwortet und Anfragen vorsortiert. KI-Assistenten für Telegram, WhatsApp und Website-Chat: beantworten Anfragen, qualifizieren Leads nach Ihren Kriterien und übergeben strukturierte Datensätze ans CRM. Sofortige Antworten rund um die Uhr und sauber vorqualifizierte Anfragen für Vertrieb und Support.
+- **Prozessautomatisierung**: Mitarbeitende übertragen Daten manuell zwischen Chats, Tabellen, Zahlungsdiensten und Buchhaltung — Follow-ups und Status gehen verloren. Direkte API-Synchronisation zwischen Diensten, automatische Erinnerungen, Dokumenterstellung, Status-Trigger und regelmäßige Berichte. Wiederkehrende Abläufe laufen zuverlässig im Hintergrund — ohne Tippfehler, Dubletten oder vergessene Schritte.
+- **CRM & interne Systeme**: Standard-CRMs erzwingen starre Abläufe oder überladen das Team mit unnötigen Funktionen, während Tabellen an ihre Grenzen stoßen. Maßgeschneiderte CRM-Systeme, Vertriebspipelines, Aufgaben- und Terminsteuerung, rollenbasierte Arbeitsbereiche und Management-Dashboards. Kunden, Aufgaben und Abschlüsse sind zentral sichtbar — jeder weiß jederzeit, welcher nächste Schritt ansteht.
+- **Webplattformen & SaaS**: Ihr Unternehmen benötigt einen eigenen digitalen Service, ein Kundenportal, einen Marktplatz oder ein SaaS-Produkt jenseits von Baukästen. Individuelle Webanwendungen, SaaS-Plattformen, Kunden- und Partnerportale, interaktive Kartenkataloge sowie Admin-Systeme. Eine schnelle, erweiterbare Webplattform in Ihrer Hand — direkt verzahnt mit Ihren Betriebsdaten.
 
-Working model: Beginnen Sie mit dem Problem eines Kunden. Bauen Sie ein Produkt, das auch andere brauchen.. Wenn derselbe Bedarf in mehreren Unternehmen auftritt, validieren wir ein gemeinsames Produkt und entwickeln es mit frühen Nutzern weiter.
+### Process
 
-Process: So arbeiten wir.
+1. **Aufgabe besprechen** — Sie schildern Ihren Engpass oder Ihre Produktidee. Wir klären Ziele, Nutzergruppen und vorhandene Systeme.
+2. **Lösungsvorschlag** — Wir erstellen Architektur, Funktionsumfang, Etappen und Konditionen — oder empfehlen ein bestehendes Produkt, falls kein Neubau nötig ist.
+3. **Entwicklung** — Wir entwickeln System, Oberflächen und Integrationen schrittweise mit regelmäßigen Live-Demos am echten Prozess.
+4. **Start & Betreuung** — Wir übernehmen das produktive Deployment, begleiten das Onboarding Ihres Teams und entwickeln das System weiter.
 
-### Rieltix
+### Products: Echte Produkte für den realen Betrieb.
+
+#### Rieltix
 
 CRM für Immobilienmakler
+
+Immobilienangebote, Kundenanfragen und Follow-ups verteilen sich mit wachsendem Team über Chats und Tabellen.
+
+Features: Immobilien- und Kundendatenbank; Teamaufgaben und Kalender; Makler-Website mit Katalog und Karte; Telegram-Integration und Automatisierung
 
 Makler sehen für jeden Kunden den nächsten Schritt — nichts geht zwischen Chats und Tabellen verloren.
 
 URL: https://rieltix.com/
 
-### Mapest
+#### Mapest
 
 Such- und Immobilienportal
+
+Immobiliensuchende verlieren Zeit mit doppelten, veralteten Inseraten aus getrennten Quellen ohne präzise Gebietsfilter.
+
+Features: Zusammengeführte Angebote ohne Duplikate; Interaktive Karte mit Gebietsauswahl; Strukturierter Katalog mit detaillierten Filtern; Automatische Datenupdates und Telegram-Hinweise
 
 Große Mengen verstreuter Daten werden gesammelt, geordnet und automatisch aktuell gehalten.
 
 URL: https://mapest.app/
 
-### Forma
+#### Forma
 
 Intelligenter Dokumenteneditor mit KI
+
+Manuelles Erstellen von Briefen, Verträgen und Erklärungen kostet Zeit und führt zu Formatierungsfehlern und uneinheitlichen Dokumenten.
+
+Features: Vorlagen für Briefe, Verträge und Erklärungen; Editor mit sofortiger Vorschau; KI zum Verbessern und Übersetzen von Texten; Digitale Signatur, Export nach PDF und Word
 
 Weniger Zeit für Routinepapierkram — und jedes Dokument sieht einheitlich und professionell aus.
 
 URL: https://forma.ink/
 
+### FAQ
+
+- **Wie werden Projekte kalkuliert und welche Zusammenarbeitsmodelle gibt es?** Wir arbeiten in drei klaren Modellen: Festpreis-Meilensteine für genau definierte Projekte, Time-and-Materials-Sprints für laufende Weiterentwicklung oder Lizenzierung bzw. Produktpartnerschaft. Nach einem kurzen technischen Scoping erhalten Sie Architekturüberblick, Etappenplan und ein verbindliches Budget vor dem Start.
+- **Welcher Zeitrahmen ist für ein MVP realistisch?** Fokussierte Telegram- oder WhatsApp-KI-Bots sowie API-Automatisierungen gehen meist in 1–3 Wochen live. Ein individuelles CRM, Kundenportal oder operatives SaaS-MVP dauert 4–8 Wochen — inklusive wöchentlicher lauffähiger Demos auf einer Staging-Umgebung.
+- **Erhalten wir den vollständigen Quellcode und alle Nutzungsrechte (IP)?** Ja. Bei Individualentwicklungen gehen 100 % des Quellcodes, die Git-Historie, Datenbankschemata und Nutzungsrechte nach Zahlung vollständig an Ihr Unternehmen über — ohne Vendor-Lock-in. Bei gemeinsamen Produktpartnerschaften regeln wir Eigentum und Lizenzbedingungen vorab schriftlich.
+- **Können bestehende CRMs, APIs, Telegram und WhatsApp angebunden werden?** Ja. Wir entwickeln produktive Integrationen für Telegram Bot API, WhatsApp Business API, REST- und GraphQL-APIs, Webhooks, Zahlungsanbieter (z. B. Stripe), Google Sheets, Buchhaltungs-/ERP-Systeme sowie CRMs wie HubSpot, Pipedrive oder eigene Datenbanken.
+- **Wie funktionieren Betreuung nach dem Launch, Monitoring und SLA?** Jeder Go-live umfasst das produktive Deployment, automatisiertes Fehler-Monitoring, Team-Onboarding und eine Stabilisierungsphase. Danach wählen Sie je nach Bedarf einen monatlichen Wartungs- und SLA-Vertrag oder punktuelle Weiterentwicklungen auf Abruf.
+- **In welchen Zeitzonen und Sprachen arbeitet Ihr Team?** Wir arbeiten remote mit Unternehmen im DACH-Raum, in Europa, Großbritannien, Nordamerika, der Ukraine und Südostasien — asynchron und über abgestimmte Calls. Kommunikation, Oberflächen und Dokumentation liefern wir auf Deutsch, Englisch, Ukrainisch, Indonesisch und Spanisch.
+
 ## Español (es)
 
 URL: https://xcombine.xyz/es.html
+
+Meta title: Software a Medida, CRM y Asistentes de IA | xcombine
+
+Meta description: Estudio de software: CRM a medida, bots de IA en WhatsApp y Telegram, automatización API y SaaS. Creadores de Rieltix, Mapest y Forma. Hablemos hoy.
 
 Title: Tu negocio tiene un reto. Creamos la solución.
 
 Summary: Explora software listo para usar, solicita una solución a medida o ayuda a crear un producto para las necesidades de tu sector.
 
-Products: Productos reales para operaciones reales.
+### Services
 
-Development: Software construido alrededor de tu operación. Cuando las herramientas estándar no encajan, diseñamos el sistema, las integraciones y la automatización alrededor de tu proceso real.
+- **Asistentes de IA y Bots**: Los clientes esperan respuesta fuera de horario mientras el equipo dedica horas a preguntas repetidas y filtrado inicial. Asistentes de IA en WhatsApp, Telegram y web que atienden consultas, cualifican solicitudes según tus reglas y registran datos limpios en el CRM. Atención inmediata 24/7 y oportunidades ya filtradas listas para tu equipo comercial o de soporte.
+- **Automatización de Procesos**: El personal copia datos a mano entre chats, hojas de cálculo, pagos y facturación, perdiendo seguimientos y estados. Sincronización directa entre servicios vía API, recordatorios automáticos, generación de documentos, alertas y reportes programados. Las tareas repetitivas se ejecutan solas, sin errores de captura, duplicados ni olvidos.
+- **CRM y Sistemas Internos**: Los CRM genéricos imponen procesos rígidos o funciones innecesarias, mientras las hojas de cálculo dejan de escalar. CRM a medida, embudos comerciales, gestión de tareas y agendas, paneles por rol y vista ejecutiva en tiempo real. Clientes, tareas y ventas centralizados en un solo lugar: cada persona sabe cuál es el siguiente paso.
+- **Plataformas Web y SaaS**: Tu empresa necesita un servicio digital propio, portal de clientes, agregador o producto SaaS imposible de resolver con plantillas. Aplicaciones web a medida, plataformas SaaS, portales de clientes y socios, catálogos con mapas interactivos y paneles de administración. Un servicio web rápido, escalable y conectado directamente con las reglas y datos de tu negocio.
 
-Working model: Empieza con el problema de un cliente. Crea un producto que otros necesiten.. Cuando la misma necesidad aparece en varias empresas, validamos un producto compartido y lo hacemos evolucionar con los primeros usuarios.
+### Process
 
-Process: Cómo trabajamos.
+1. **Análisis de la tarea** — Nos cuentas qué frena a tu equipo o qué producto quieres lanzar. Aclaramos objetivos, usuarios y herramientas actuales.
+2. **Propuesta de solución** — Presentamos arquitectura, alcance funcional, etapas y condiciones — o recomendamos un producto listo si no hace falta desarrollo a medida.
+3. **Desarrollo** — Construimos el sistema, interfaces e integraciones de forma iterativa con demos funcionales periódicas.
+4. **Lanzamiento y soporte** — Desplegamos en producción, acompañamos a tu equipo en la adopción y evolucionamos el sistema junto con tu operación.
 
-### Rieltix
+### Products: Productos reales para operaciones reales.
+
+#### Rieltix
 
 CRM para agencias inmobiliarias
+
+Las propiedades, consultas de clientes y seguimientos de agentes se dispersan entre chats y hojas de cálculo cuando la agencia crece.
+
+Features: Base de propiedades y clientes; Tareas del equipo y calendario; Web de la agencia con catálogo y mapa; Integración con Telegram y automatización
 
 Los agentes ven el siguiente paso para cada cliente: nada se pierde entre chats y hojas de cálculo.
 
 URL: https://rieltix.com/
 
-### Mapest
+#### Mapest
 
 Plataforma de búsqueda y anuncios inmobiliarios
+
+Compradores e inquilinos pierden horas revisando anuncios duplicados y desactualizados en distintas fuentes sin filtros claros por zona.
+
+Features: Anuncios unificados sin duplicados; Mapa interactivo con selección de zonas; Catálogo estructurado con filtros detallados; Actualización automática de datos y avisos por Telegram
 
 Grandes volúmenes de datos dispersos se recopilan, ordenan y mantienen actualizados automáticamente.
 
 URL: https://mapest.app/
 
-### Forma
+#### Forma
 
 Creador inteligente de documentos con IA
+
+Redactar cartas, contratos y declaraciones a mano provoca errores de formato, revisiones lentas y documentos inconsistentes.
+
+Features: Plantillas para cartas, contratos y declaraciones; Editor con vista previa instantánea; IA para mejorar y traducir textos; Firma digital y exportación a PDF y Word
 
 Menos tiempo en trámites rutinarios y documentos siempre ordenados y coherentes.
 
 URL: https://forma.ink/
+
+### FAQ
+
+- **¿Cómo se presupuestan los proyectos y qué modelos de trabajo ofrecen?** Trabajamos en tres formatos claros: hitos a precio cerrado (fixed-scope) cuando el alcance está definido, sprints por tiempo y dedicación para sistemas en evolución, o licencia y colaboración de producto. Tras una breve sesión técnica, recibes arquitectura, fases y presupuesto por escrito antes de iniciar.
+- **¿Cuál es un plazo realista para lanzar un MVP?** Los bots de IA en WhatsApp o Telegram y las automatizaciones vía API suelen lanzarse en 1–3 semanas. Un CRM a medida, portal de clientes o SaaS operativo toma entre 4 y 8 semanas, con demos funcionales semanales en entorno de pruebas.
+- **¿Recibimos el código fuente completo y la propiedad intelectual (IP)?** Sí. En desarrollos a medida, el 100 % del código fuente, historial de repositorio Git, esquemas de base de datos y propiedad intelectual pasan a tu empresa al completar el pago, sin dependencias ni licencias ocultas. En productos compartidos, los derechos se pactan por escrito desde el primer día.
+- **¿Pueden integrarse con nuestro CRM actual, APIs, WhatsApp y Telegram?** Sí. Construimos integraciones en producción con WhatsApp Business API, Telegram Bot API, APIs REST y GraphQL, webhooks, pasarelas de pago (Stripe y bancos locales), Google Sheets, sistemas ERP/contabilidad y CRM como HubSpot, Pipedrive o bases de datos propias.
+- **¿Cómo funcionan el soporte tras el lanzamiento, la monitorización y el SLA?** Cada entrega incluye despliegue en producción, alertas automáticas de errores, formación al equipo y un periodo de garantía para estabilización. Después puedes contratar un plan mensual con SLA de mantenimiento o solicitar nuevas funciones bajo demanda.
+- **¿En qué zonas horarias e idiomas trabaja el equipo?** Colaboramos en remoto con empresas de Europa, España, Latinoamérica, Estados Unidos, Reino Unido, Ucrania y el Sudeste Asiático mediante seguimiento asíncrono y llamadas acordadas. Trabajamos y entregamos interfaces y documentación en español, inglés, ucraniano, indonesio y alemán.

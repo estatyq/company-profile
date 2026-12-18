@@ -1,10 +1,11 @@
 {
   "name": "xcombine",
   "short_name": "xcombine",
+  "description": "Engineering studio building custom CRM, WhatsApp & Telegram AI bots, API automation & SaaS. Makers of Rieltix, Mapest & Forma. Talk directly to engineers.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#05080f",
-  "theme_color": "#05080f",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
   "icons": [
     {
       "src": "/assets/icon-32.png",

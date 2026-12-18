@@ -22,6 +22,7 @@ from content import (
     BRAND_NAME,
     CONTACTS,
     LANGUAGES,
+    OG_LOCALES,
     PRODUCT_URLS,
     PRODUCTS,
     language_text,
@@ -119,12 +120,14 @@ ICONS = {
     "project": '<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/>',
     "calendar": '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/>',
     "download": '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+    "message": '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
 }
 
 
 def icon(name, cls=""):
+    cls_attr = f' class="{cls}"' if cls else ""
     return (
-        f'<svg class="{cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+        f'<svg{cls_attr} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
         f'stroke-linecap="round" stroke-linejoin="round">{ICONS.get(name, "")}</svg>'
     )
 
@@ -486,6 +489,25 @@ def render_html_pdf(lang):
 
 
 OWN_PRODUCT_IDS = {"rieltix", "mapest", "forma"}
+_IMAGE_DIM_CACHE: dict[str, tuple[int, int]] = {}
+
+
+def web_image_dimensions(shot: str) -> tuple[int, int]:
+    """Return actual pixel dimensions (width, height) for an image in assets/web/."""
+    if not shot:
+        return (1600, 1000)
+    if shot in _IMAGE_DIM_CACHE:
+        return _IMAGE_DIM_CACHE[shot]
+    for candidate in (WEB / shot, SITE_DIR / "assets" / "web" / shot):
+        if candidate.exists():
+            try:
+                with Image.open(candidate) as img:
+                    dims = (int(img.width), int(img.height))
+                    _IMAGE_DIM_CACHE[shot] = dims
+                    return dims
+            except OSError:
+                pass
+    return (1600, 1000)
 
 
 def _render_web_product_card(product: dict, t: dict) -> str:
@@ -502,24 +524,37 @@ def _render_web_product_card(product: dict, t: dict) -> str:
     benefit = product.get("benefit", "")
     action_label = product.get("actionLabel") or t.get("ui_open_product", "Open product")
     badge_color = product.get("badgeColor", "r")
+    browser_host = host(url) if url else name.lower()
 
     if shot:
-        media_inner = (
+        img_w, img_h = web_image_dimensions(shot)
+        shot_img = (
             f'<img src="assets/web/{e(shot)}" '
             f'alt="{e(name)} — {e(tag or cover_sub or name)}" '
-            f'width="1600" height="1000" loading="lazy" decoding="async">'
+            f'width="{img_w}" height="{img_h}" loading="lazy" decoding="async">'
+        )
+        media_inner = (
+            f'<div class="product-browser">'
+            f'<div class="product-browser-bar">'
+            f'<span class="browser-dot" aria-hidden="true"></span>'
+            f'<span class="browser-host">{e(browser_host)}</span>'
+            f'</div>'
+            f'<div class="product-browser-shot">{shot_img}</div>'
+            f'</div>'
         )
     else:
         monogram = e((name or "P")[:2].upper())
         media_inner = f'<div class="product-monogram"><span>{monogram}</span></div>'
 
     badges = []
+    if status:
+        badges.append(
+            f'<span class="badge-status"><span class="status-dot" aria-hidden="true"></span>{e(status)}</span>'
+        )
     if pid in OWN_PRODUCT_IDS:
         badges.append(
             f'<span class="badge-own">{e(t["web_product_badge_own"])}</span>'
         )
-    if status:
-        badges.append(f'<span class="badge-status">{e(status)}</span>')
     if cover_sub:
         badges.append(f'<span class="badge-cat">{e(cover_sub)}</span>')
 
@@ -539,7 +574,7 @@ def _render_web_product_card(product: dict, t: dict) -> str:
         blocks.append(
             f'<div class="product-block">'
             f'<span class="block-label">{e(t["web_product_built_label"])}</span>'
-            f'<ul class="product-features">{items_html}</ul>'
+            f'<ul class="product-features" role="list">{items_html}</ul>'
             f'</div>'
         )
     if integrations:
@@ -614,14 +649,48 @@ def _render_direct_contacts(t: dict, contacts: dict) -> str:
     return "".join(cards)
 
 
+def _render_quick_contact_channels(t: dict, contacts: dict) -> str:
+    label_keys = {
+        "telegram": "web_widget_tg",
+        "whatsapp": "web_widget_wa",
+        "email": "web_widget_email",
+    }
+    fallback_labels = t.get("contact_labels", {})
+    rows = []
+    for kind in ("telegram", "whatsapp", "email"):
+        val = (contacts.get(kind) or "").strip()
+        href = contact_href(kind, val)
+        if not val or not href:
+            continue
+        ext_attrs = ' target="_blank" rel="noopener"' if kind != "email" else ""
+        title_text = t.get(label_keys[kind]) or fallback_labels.get(kind, kind.title())
+        rows.append(
+            f'<a class="qc-channel-row" data-contact-kind="{kind}" href="{e(href)}"{ext_attrs}>'
+            f'<span class="qc-channel-icon">{icon(kind)}</span>'
+            f'<span class="qc-channel-copy">'
+            f'<strong>{e(title_text)}</strong>'
+            f'<small>{e(val)}</small>'
+            f'</span>'
+            f'<span class="qc-channel-arrow">{icon("out")}</span>'
+            f'</a>'
+        )
+    return "".join(rows)
+
+
+def _json_ld_script(script_id: str, payload: dict) -> str:
+    serialized = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
+    return f'<script id="{script_id}" type="application/ld+json">{serialized}</script>'
+
+
 def render_web_site(lang):
     t = language_text(lang)
     meta = LANGUAGES[lang]
     profile_data = public_profile_data(lang)
     brand = BRAND_NAME or t["descriptor"]
     web_title = t["web_meta_title"]
-    title = f"{brand} — {web_title}"
+    title = web_title if brand.lower() in web_title.lower() else f"{brand} — {web_title}"
     meta_desc = t["web_meta_desc"]
+    og_image_alt = t.get("web_og_image_alt") or f"{brand} — {web_title}"
     profile_json = json.dumps(profile_data, ensure_ascii=False).replace("</", "<\\/")
     page_path = meta["html"] if lang != "en" else ""
     canonical = f"{PUBLIC_BASE_URL}/{page_path}"
@@ -638,14 +707,14 @@ def render_web_site(lang):
     language_alternates += (
         f'<link rel="alternate" hreflang="x-default" href="{PUBLIC_BASE_URL}/">'
     )
+    og_alternate_meta = "\n".join(
+        f'<meta property="og:locale:alternate" content="{OG_LOCALES[alt_code]}">'
+        for alt_code in LANGUAGES
+        if alt_code != lang
+    )
     social_image = f"{PUBLIC_BASE_URL}/assets/brand/xcombine-preview.png"
-    og_locales = {
-        "en": "en_US",
-        "id": "id_ID",
-        "uk": "uk_UA",
-        "de": "de_DE",
-        "es": "es_ES",
-    }
+
+    # 1. Organization / ProfessionalService schema (#organization-schema — must stay compatible with check_seo.py)
     organization_schema = {
         "@context": "https://schema.org",
         "@type": "ProfessionalService",
@@ -657,7 +726,11 @@ def render_web_site(lang):
         "image": social_image,
         "areaServed": "Worldwide",
         "knowsLanguage": list(LANGUAGES),
-        "serviceType": [svc[1] for svc in t["web_services_items"]],
+        "knowsAbout": t.get("web_seo_knows_about", []),
+        "serviceType": t.get(
+            "web_seo_service_types",
+            [svc[1] for svc in t["web_services_items"]],
+        ),
         "hasOfferCatalog": {
             "@type": "OfferCatalog",
             "name": t["web_services_title"],
@@ -676,21 +749,128 @@ def render_web_site(lang):
     }
     if CONTACTS.get("email"):
         organization_schema["email"] = CONTACTS["email"]
-    if CONTACTS.get("website"):
-        organization_schema["contactPoint"] = {
+    if CONTACTS.get("email") or CONTACTS.get("website"):
+        contact_point = {
             "@type": "ContactPoint",
             "contactType": "sales",
-            "url": CONTACTS["website"],
-            "availableLanguage": [
-                m["native"] for m in LANGUAGES.values()
-            ],
+            "availableLanguage": [m["native"] for m in LANGUAGES.values()],
         }
+        if CONTACTS.get("email"):
+            contact_point["email"] = CONTACTS["email"]
+        if CONTACTS.get("website"):
+            contact_point["url"] = CONTACTS["website"]
+        organization_schema["contactPoint"] = contact_point
     organization_schema["sameAs"] = [
         product["url"] for product in PRODUCTS if product.get("url")
     ]
-    schema_json = json.dumps(
-        organization_schema, ensure_ascii=False
-    ).replace("</", "<\\/")
+
+    # 2. WebSite schema
+    website_schema = {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "@id": f"{PUBLIC_BASE_URL}/#website",
+        "url": f"{PUBLIC_BASE_URL}/",
+        "name": brand,
+        "description": meta_desc,
+        "inLanguage": lang,
+        "publisher": {"@id": f"{PUBLIC_BASE_URL}/#organization"},
+    }
+
+    # 3. WebPage + BreadcrumbList schema
+    breadcrumb_items = [
+        {
+            "@type": "ListItem",
+            "position": 1,
+            "name": t.get("web_seo_breadcrumb_home", "Home"),
+            "item": f"{PUBLIC_BASE_URL}/",
+        }
+    ]
+    if lang != "en":
+        breadcrumb_items.append(
+            {
+                "@type": "ListItem",
+                "position": 2,
+                "name": meta["native"],
+                "item": canonical,
+            }
+        )
+    webpage_schema = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "WebPage",
+                "@id": f"{canonical}#webpage",
+                "url": canonical,
+                "name": title,
+                "description": meta_desc,
+                "inLanguage": lang,
+                "isPartOf": {"@id": f"{PUBLIC_BASE_URL}/#website"},
+                "about": {"@id": f"{PUBLIC_BASE_URL}/#organization"},
+                "primaryImageOfPage": {
+                    "@type": "ImageObject",
+                    "url": social_image,
+                    "width": 1200,
+                    "height": 720,
+                },
+                "breadcrumb": {"@id": f"{canonical}#breadcrumb"},
+            },
+            {
+                "@type": "BreadcrumbList",
+                "@id": f"{canonical}#breadcrumb",
+                "itemListElement": breadcrumb_items,
+            },
+        ],
+    }
+
+    # 4. Products ItemList / SoftwareApplication schema
+    products_schema = {
+        "@context": "https://schema.org",
+        "@type": "ItemList",
+        "name": t["web_products_title"],
+        "numberOfItems": len(PRODUCTS),
+        "itemListElement": [
+            {
+                "@type": "ListItem",
+                "position": idx,
+                "item": {
+                    "@type": "SoftwareApplication",
+                    "name": p["name"],
+                    "url": p["url"],
+                    "applicationCategory": p.get(
+                        "application_category", "BusinessApplication"
+                    ),
+                    "operatingSystem": p.get("operating_system", "Web"),
+                    "description": (
+                        f"{product_text(p, 'tag', lang)}. "
+                        f"{product_text(p, 'benefit', lang)}"
+                    ),
+                    "image": f"{PUBLIC_BASE_URL}/assets/web/{p['shot']}",
+                    "featureList": list(product_text(p, "features", lang)),
+                    "creator": {"@id": f"{PUBLIC_BASE_URL}/#organization"},
+                },
+            }
+            for idx, p in enumerate(PRODUCTS, start=1)
+        ],
+    }
+
+    # 5. Engineering FAQPage schema (1:1 synchronized with visible <details> FAQ items)
+    faq_items = t.get("web_faq_items", [])
+    faq_schema = {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": q,
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": a,
+                },
+            }
+            for q, a in faq_items
+        ],
+    }
+
     verification_meta = "\n".join(
         f'<meta name="{name}" content="{e(token)}">'
         for name, token in (
@@ -716,7 +896,7 @@ def render_web_site(lang):
     )
     hero_products_html = "".join(
         f'<a class="hero-product-pill" href="{e(p["url"])}" target="_blank" rel="noopener">'
-        f'<span class="pill-dot pill-dot-{e(p.get("badgeColor", "r"))}"></span>'
+        f'<span class="pill-dot" aria-hidden="true"></span>'
         f'<span class="pill-copy"><strong>{e(p["name"])}</strong><small>{e(p["coverSub"])}</small></span>'
         f'{icon("out")}'
         f'</a>'
@@ -724,10 +904,13 @@ def render_web_site(lang):
         if p.get("url")
     )
 
+    hero_shot_w, hero_shot_h = web_image_dimensions("rieltix_crm.jpg")
+
     services_html = "".join(
         f'<article class="service-card">'
         f'<div class="service-card-head">'
-        f'<span class="service-icon">{icon(svc_icon)}</span>'
+        f'<span class="service-index" aria-hidden="true">0{idx}</span>'
+        f'<span class="service-icon" aria-hidden="true">{icon(svc_icon)}</span>'
         f'<h3>{e(svc_title)}</h3>'
         f'</div>'
         f'<div class="service-card-body">'
@@ -751,7 +934,9 @@ def render_web_site(lang):
         f'</a>'
         f'</div>'
         f'</article>'
-        for svc_icon, svc_title, svc_problem, svc_build, svc_value in t["web_services_items"]
+        for idx, (svc_icon, svc_title, svc_problem, svc_build, svc_value) in enumerate(
+            t["web_services_items"], start=1
+        )
     )
 
     products_html = "".join(
@@ -760,7 +945,7 @@ def render_web_site(lang):
 
     process_html = "".join(
         f'<li class="process-step">'
-        f'<span class="step-num">0{idx}</span>'
+        f'<span class="step-num" aria-hidden="true">0{idx}</span>'
         f'<h3>{e(step_title)}</h3>'
         f'<p>{e(step_desc)}</p>'
         f'</li>'
@@ -772,7 +957,20 @@ def render_web_site(lang):
         for stage in t["web_partner_stages"]
     )
 
+    faq_html = "".join(
+        f'<details class="faq-item">'
+        f'<summary class="faq-question">'
+        f'<span class="faq-index" aria-hidden="true">{idx:02d}</span>'
+        f'<span class="faq-q-text">{e(q)}</span>'
+        f'<span class="faq-toggle" aria-hidden="true"></span>'
+        f'</summary>'
+        f'<div class="faq-answer"><p>{e(a)}</p></div>'
+        f'</details>'
+        for idx, (q, a) in enumerate(faq_items, start=1)
+    )
+
     direct_contacts_html = _render_direct_contacts(t, CONTACTS)
+    quick_channels_html = _render_quick_contact_channels(t, CONTACTS)
     placeholders = t["web_form_contact_placeholders"]
     footer_lang_links = "".join(
         f'<a href="{e(m["html"])}" data-lang-link="{code}"'
@@ -780,11 +978,17 @@ def render_web_site(lang):
         for code, m in LANGUAGES.items()
     )
 
+    aria_nav_primary = t.get("web_aria_nav_primary", "Primary navigation")
+    aria_nav_footer = t.get("web_aria_nav_footer", "Footer navigation")
+    aria_nav_languages = t.get("web_aria_nav_languages", "Available languages")
+    aria_lang_select = t.get("web_aria_lang_select", "Select language")
+    nav_faq_label = t.get("web_nav_faq", "FAQ")
+
     return f"""<!doctype html>
 <html lang="{t['lang']}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{e(title)}</title>
-<meta name="theme-color" content="#05080f">
+<meta name="theme-color" content="#09090b">
 <meta name="description" content="{e(meta_desc)}">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
 <meta name="googlebot" content="index,follow,max-image-preview:large,max-snippet:-1">
@@ -805,19 +1009,21 @@ def render_web_site(lang):
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="720">
-<meta property="og:image:alt" content="{e(brand)} — {e(web_title)}">
-<meta property="og:locale" content="{og_locales[lang]}">
+<meta property="og:image:alt" content="{e(og_image_alt)}">
+<meta property="og:locale" content="{OG_LOCALES[lang]}">
+{og_alternate_meta}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{e(title)}">
 <meta name="twitter:description" content="{e(meta_desc)}">
 <meta name="twitter:image" content="{social_image}">
-<meta name="twitter:image:alt" content="{e(brand)} — {e(web_title)}">
+<meta name="twitter:image:alt" content="{e(og_image_alt)}">
 {language_alternates}
 <link rel="alternate" type="text/markdown" href="llms.txt" title="AI-readable site summary">
+<link rel="preload" as="image" href="assets/web/rieltix_crm.jpg" fetchpriority="high">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/web.css">
 <link rel="stylesheet" href="assets/editor.css">
+<link rel="stylesheet" href="assets/web.css">
 </head>
 <body>
 
@@ -826,37 +1032,38 @@ def render_web_site(lang):
 <header class="web-header">
   <div class="web-bar">
     {web_brand}
-    <nav class="site-nav" aria-label="Primary navigation">
+    <nav class="site-nav" aria-label="{e(aria_nav_primary)}">
       <a href="#services" data-web-text="web_nav_services">{e(t["web_nav_services"])}</a>
       <a href="#products" data-web-text="web_nav_products">{e(t["web_nav_products"])}</a>
       <a href="#process" data-web-text="web_nav_process">{e(t["web_nav_process"])}</a>
+      <a href="#faq" data-web-text="web_nav_faq">{e(nav_faq_label)}</a>
       <a href="#partnership" data-web-text="web_nav_partnership">{e(t["web_nav_partnership"])}</a>
     </nav>
     <div class="web-tools">
       <label class="language-select-wrap">
-        <span class="sr-only">Language / Мова / Sprache / Idioma</span>
-        <select id="language-select" aria-label="Language">{language_options}</select>
+        <span class="sr-only">{e(aria_lang_select)}</span>
+        <select id="language-select" aria-label="{e(aria_lang_select)}">{language_options}</select>
       </label>
       <a class="nav-contact" href="#contact"><span data-web-text="web_nav_cta">{e(t["web_nav_cta"])}</span></a>
     </div>
   </div>
 </header>
 
-<main id="main-content" class="site-main">
+<main id="main-content" class="site-main" tabindex="-1">
 
-  <section class="hero-section" id="top">
+  <section class="hero-section" id="top" aria-labelledby="hero-heading">
     <div class="site-shell hero-grid">
       <div class="hero-copy">
-        <div class="section-eyebrow">
-          <span class="eyebrow-dot"></span>
+        <div class="section-eyebrow hero-eyebrow">
+          <span class="eyebrow-dot" aria-hidden="true"></span>
           <span data-web-text="web_hero_eyebrow">{e(t["web_hero_eyebrow"])}</span>
         </div>
-        <h1>
+        <h1 id="hero-heading">
           <span data-web-text="web_hero_title">{e(t["web_hero_title"])}</span>
           <span class="grad" data-web-text="web_hero_accent">{e(t["web_hero_accent"])}</span>
         </h1>
         <p class="hero-lead" data-web-text="web_hero_lead">{e(t["web_hero_lead"])}</p>
-        <ul class="hero-pillars">{hero_pillars_html}</ul>
+        <ul class="hero-pillars" role="list">{hero_pillars_html}</ul>
         <div class="hero-actions">
           <a class="btn-primary" href="#contact">
             <span data-web-text="web_hero_cta">{e(t["web_hero_cta"])}</span>
@@ -870,12 +1077,11 @@ def render_web_site(lang):
       <div class="hero-showcase">
         <div class="showcase-window">
           <div class="showcase-bar">
-            <div class="showcase-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-            <span class="showcase-host">rieltix.com · CRM &amp; workflow</span>
-            <span class="showcase-live">{e(profile_data["products"][0]["status"])}</span>
+            <span class="showcase-host">rieltix.com / crm</span>
+            <span class="showcase-live"><span class="live-dot" aria-hidden="true"></span>{e(profile_data["products"][0]["status"])}</span>
           </div>
           <div class="showcase-shot">
-            <img src="assets/web/rieltix_crm.jpg" alt="Rieltix — {e(profile_data['products'][0]['tag'])}" width="1600" height="700" fetchpriority="high" decoding="async">
+            <img src="assets/web/rieltix_crm.jpg" alt="Rieltix — {e(profile_data['products'][0]['tag'])}" width="{hero_shot_w}" height="{hero_shot_h}" fetchpriority="high" decoding="async">
           </div>
         </div>
         <div class="hero-live-strip">
@@ -886,29 +1092,29 @@ def render_web_site(lang):
     </div>
   </section>
 
-  <section class="site-section" id="services">
+  <section class="site-section" id="services" aria-labelledby="services-heading">
     <span id="development" class="legacy-anchor" aria-hidden="true"></span>
     <div class="site-shell">
       <div class="section-header">
         <div class="section-eyebrow">
-          <span class="eyebrow-dot"></span>
+          <span class="section-index" aria-hidden="true">01 /</span>
           <span data-web-text="web_services_eyebrow">{e(t["web_services_eyebrow"])}</span>
         </div>
-        <h2 data-web-text="web_services_title">{e(t["web_services_title"])}</h2>
+        <h2 id="services-heading" data-web-text="web_services_title">{e(t["web_services_title"])}</h2>
         <p class="section-lead" data-web-text="web_services_lead">{e(t["web_services_lead"])}</p>
       </div>
       <div class="services-grid">{services_html}</div>
     </div>
   </section>
 
-  <section class="site-section site-section-alt" id="products">
+  <section class="site-section site-section-alt" id="products" aria-labelledby="products-heading">
     <div class="site-shell">
       <div class="section-header">
         <div class="section-eyebrow">
-          <span class="eyebrow-dot"></span>
+          <span class="section-index" aria-hidden="true">02 /</span>
           <span data-web-text="web_products_eyebrow">{e(t["web_products_eyebrow"])}</span>
         </div>
-        <h2 data-web-text="web_products_title">{e(t["web_products_title"])}</h2>
+        <h2 id="products-heading" data-web-text="web_products_title">{e(t["web_products_title"])}</h2>
         <p class="section-lead" data-web-text="web_products_lead">{e(t["web_products_lead"])}</p>
       </div>
       <div class="products-grid" id="portfolio-grid">{products_html}</div>
@@ -922,29 +1128,29 @@ def render_web_site(lang):
     </div>
   </section>
 
-  <section class="site-section" id="process">
+  <section class="site-section" id="process" aria-labelledby="process-heading">
     <div class="site-shell">
       <div class="section-header">
         <div class="section-eyebrow">
-          <span class="eyebrow-dot"></span>
+          <span class="section-index" aria-hidden="true">03 /</span>
           <span data-web-text="web_process_eyebrow">{e(t["web_process_eyebrow"])}</span>
         </div>
-        <h2 data-web-text="web_process_title">{e(t["web_process_title"])}</h2>
+        <h2 id="process-heading" data-web-text="web_process_title">{e(t["web_process_title"])}</h2>
         <p class="section-lead" data-web-text="web_process_lead">{e(t["web_process_lead"])}</p>
       </div>
-      <ol class="process-grid">{process_html}</ol>
+      <ol class="process-grid" role="list">{process_html}</ol>
     </div>
   </section>
 
-  <section class="site-section site-section-compact" id="partnership">
+  <section class="site-section site-section-compact" id="partnership" aria-labelledby="partnership-heading">
     <div class="site-shell">
       <div class="partnership-banner">
         <div class="partnership-copy">
           <div class="section-eyebrow">
-            <span class="eyebrow-dot"></span>
+            <span class="section-index" aria-hidden="true">04 /</span>
             <span data-web-text="web_partner_eyebrow">{e(t["web_partner_eyebrow"])}</span>
           </div>
-          <h2 data-web-text="web_partner_title">{e(t["web_partner_title"])}</h2>
+          <h2 id="partnership-heading" data-web-text="web_partner_title">{e(t["web_partner_title"])}</h2>
           <p data-web-text="web_partner_lead">{e(t["web_partner_lead"])}</p>
           <div class="partner-stages">{partner_stages_html}</div>
         </div>
@@ -958,14 +1164,28 @@ def render_web_site(lang):
     </div>
   </section>
 
-  <section class="site-section contact-section" id="contact">
+  <section class="site-section site-section-alt faq-section" id="faq" aria-labelledby="faq-heading">
+    <div class="site-shell faq-grid">
+      <div class="faq-intro">
+        <div class="section-eyebrow">
+          <span class="section-index" aria-hidden="true">05 /</span>
+          <span data-web-text="web_faq_eyebrow">{e(t["web_faq_eyebrow"])}</span>
+        </div>
+        <h2 id="faq-heading" data-web-text="web_faq_title">{e(t["web_faq_title"])}</h2>
+        <p class="section-lead" data-web-text="web_faq_lead">{e(t["web_faq_lead"])}</p>
+      </div>
+      <div class="faq-list">{faq_html}</div>
+    </div>
+  </section>
+
+  <section class="site-section contact-section" id="contact" aria-labelledby="contact-heading">
     <div class="site-shell contact-grid">
       <div class="contact-info">
         <div class="section-eyebrow">
-          <span class="eyebrow-dot"></span>
+          <span class="section-index" aria-hidden="true">06 /</span>
           <span data-web-text="web_contact_eyebrow">{e(t["web_contact_eyebrow"])}</span>
         </div>
-        <h2 data-web-text="web_contact_title">{e(t["web_contact_title"])}</h2>
+        <h2 id="contact-heading" data-web-text="web_contact_title">{e(t["web_contact_title"])}</h2>
         <p class="section-lead" data-web-text="web_contact_lead">{e(t["web_contact_lead"])}</p>
 
         <div class="direct-contacts-wrap">
@@ -973,15 +1193,13 @@ def render_web_site(lang):
           <div class="direct-contacts" id="direct-contacts">{direct_contacts_html}</div>
         </div>
 
-        <div class="contact-visual" aria-hidden="true">
-          <img src="assets/brand/xcombine-companion.svg" alt="" width="240" height="140" loading="lazy" decoding="async">
-        </div>
+        <p class="contact-trust-note" data-web-text="cover_trust">{e(t["cover_trust"])}</p>
       </div>
 
       <div class="contact-form-card">
-        <h3 data-web-text="web_form_title">{e(t["web_form_title"])}</h3>
+        <h3 id="lead-form-heading" data-web-text="web_form_title">{e(t["web_form_title"])}</h3>
 
-        <form id="lead-form" class="lead-form" novalidate>
+        <form id="lead-form" class="lead-form" aria-labelledby="lead-form-heading" method="POST" action="/api/lead" novalidate>
           <div class="form-field">
             <label for="lead-message">{e(t["web_form_task_label"])} <span class="req" aria-hidden="true">*</span></label>
             <textarea id="lead-message" name="message" rows="4" required maxlength="4000" placeholder="{e(t["web_form_task_placeholder"])}" aria-describedby="lead-message-error"></textarea>
@@ -1008,13 +1226,13 @@ def render_web_site(lang):
 
           <div class="form-field">
             <label for="lead-contact">{e(t["web_form_contact_label"])} <span class="req" aria-hidden="true">*</span></label>
-            <input id="lead-contact" name="contact" type="text" required maxlength="200" autocomplete="tel" placeholder="{e(placeholders['telegram'])}" aria-describedby="lead-contact-error">
+            <input id="lead-contact" name="contact" type="text" required maxlength="200" autocomplete="tel" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="{e(placeholders['telegram'])}" aria-describedby="lead-contact-error">
             <p class="field-error" id="lead-contact-error" role="alert" hidden></p>
           </div>
 
           <div class="form-field">
             <label for="lead-name">{e(t["web_form_name_label"])}</label>
-            <input id="lead-name" name="name" type="text" maxlength="120" autocomplete="name" placeholder="{e(t["web_form_name_placeholder"])}">
+            <input id="lead-name" name="name" type="text" maxlength="120" autocomplete="name" enterkeyhint="send" placeholder="{e(t["web_form_name_placeholder"])}">
           </div>
 
           <div class="hp-field" aria-hidden="true">
@@ -1053,10 +1271,11 @@ def render_web_site(lang):
 
     <div class="footer-links-col">
       <span class="footer-kicker">{e(t["web_footer_nav_label"])}</span>
-      <nav class="footer-nav" aria-label="Footer navigation">
+      <nav class="footer-nav" aria-label="{e(aria_nav_footer)}">
         <a href="#services" data-web-text="web_nav_services">{e(t["web_nav_services"])}</a>
         <a href="#products" data-web-text="web_nav_products">{e(t["web_nav_products"])}</a>
         <a href="#process" data-web-text="web_nav_process">{e(t["web_nav_process"])}</a>
+        <a href="#faq" data-web-text="web_nav_faq">{e(nav_faq_label)}</a>
         <a href="#partnership" data-web-text="web_nav_partnership">{e(t["web_nav_partnership"])}</a>
         <a href="#contact" data-web-text="web_nav_cta">{e(t["web_nav_cta"])}</a>
       </nav>
@@ -1064,7 +1283,7 @@ def render_web_site(lang):
 
     <div class="footer-links-col">
       <span class="footer-kicker">{e(t["web_footer_lang_label"])}</span>
-      <nav class="footer-nav footer-lang-nav" aria-label="Languages">
+      <nav class="footer-nav footer-lang-nav" aria-label="{e(aria_nav_languages)}">
         {footer_lang_links}
       </nav>
     </div>
@@ -1084,17 +1303,105 @@ def render_web_site(lang):
   </div>
 </footer>
 
+<aside class="qc-widget" id="quick-contact-widget" aria-label="{e(t["web_widget_label"])}">
+  <div class="qc-panel" id="quick-contact-panel" role="dialog" aria-modal="false" aria-labelledby="quick-contact-title" hidden>
+    <div class="qc-header">
+      <div class="qc-header-copy">
+        <div class="qc-status">
+          <span class="qc-live-dot" aria-hidden="true"></span>
+          <span data-web-text="web_widget_status">{e(t["web_widget_status"])}</span>
+        </div>
+        <h2 class="qc-title" id="quick-contact-title" data-web-text="web_widget_title">{e(t["web_widget_title"])}</h2>
+        <p class="qc-subtitle" data-web-text="web_widget_subtitle">{e(t["web_widget_subtitle"])}</p>
+      </div>
+      <button type="button" class="qc-close" id="quick-contact-close" aria-label="{e(t["web_widget_close"])}">
+        {icon("x")}
+      </button>
+    </div>
+
+    <div class="qc-channels" id="quick-contact-channels">{quick_channels_html}</div>
+
+    <form id="quick-lead-form" class="qc-form" aria-labelledby="quick-contact-title" method="POST" action="/api/lead" novalidate>
+      <fieldset class="qc-channel-fieldset">
+        <legend class="sr-only">{e(t["web_form_channel_label"])}</legend>
+        <div class="qc-channel-options">
+          <label class="qc-channel-option">
+            <input type="radio" name="quick_channel" value="telegram" checked>
+            <span>Telegram</span>
+          </label>
+          <label class="qc-channel-option">
+            <input type="radio" name="quick_channel" value="whatsapp">
+            <span>WhatsApp</span>
+          </label>
+          <label class="qc-channel-option">
+            <input type="radio" name="quick_channel" value="email">
+            <span>Email</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="qc-field">
+        <label class="sr-only" for="quick-lead-contact">{e(t["web_form_contact_label"])}</label>
+        <input id="quick-lead-contact" name="contact" type="text" required maxlength="200" autocomplete="tel" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="{e(t["web_widget_quick_contact"])}">
+      </div>
+
+      <div class="qc-field">
+        <label class="sr-only" for="quick-lead-message">{e(t["web_form_task_label"])}</label>
+        <textarea id="quick-lead-message" name="message" rows="2" required maxlength="4000" placeholder="{e(t["web_widget_quick_placeholder"])}"></textarea>
+      </div>
+
+      <div class="hp-field" aria-hidden="true">
+        <label for="quick-lead-company-website">Website</label>
+        <input id="quick-lead-company-website" name="company_website" type="text" tabindex="-1" autocomplete="off">
+      </div>
+
+      <p class="qc-error" id="quick-lead-error" role="alert" hidden></p>
+
+      <button type="submit" class="btn-primary qc-submit" id="quick-lead-submit">
+        <span class="qc-submit-label" data-web-text="web_widget_quick_send">{e(t["web_widget_quick_send"])}</span>
+        {icon("out")}
+      </button>
+    </form>
+
+    <div class="qc-success" id="quick-lead-success" role="status" aria-live="polite" hidden>
+      <div class="qc-success-icon">{icon("check")}</div>
+      <p data-web-text="web_widget_quick_sent">{e(t["web_widget_quick_sent"])}</p>
+      <button type="button" class="btn-ghost qc-reset" id="quick-lead-reset">{e(t["web_form_reset"])}</button>
+    </div>
+
+    <div class="qc-footer">
+      <a href="#contact" class="qc-full-brief" id="quick-contact-full-brief">
+        <span data-web-text="web_widget_form_cta">{e(t["web_widget_form_cta"])}</span>
+        {icon("out")}
+      </a>
+    </div>
+  </div>
+
+  <button type="button" class="qc-trigger" id="quick-contact-trigger" aria-expanded="false" aria-controls="quick-contact-panel" aria-label="{e(t["web_widget_label"])}">
+    <span class="qc-live-dot" aria-hidden="true"></span>
+    <span class="qc-trigger-label" data-web-text="web_widget_label">{e(t["web_widget_label"])}</span>
+    <span class="qc-trigger-icon qc-icon-open" aria-hidden="true">{icon("message")}</span>
+    <span class="qc-trigger-icon qc-icon-close" aria-hidden="true">{icon("x")}</span>
+  </button>
+</aside>
+
 <script id="profile-config" type="application/json">{profile_json}</script>
-<script id="organization-schema" type="application/ld+json">{schema_json}</script>
+{_json_ld_script("organization-schema", organization_schema)}
+{_json_ld_script("website-schema", website_schema)}
+{_json_ld_script("webpage-schema", webpage_schema)}
+{_json_ld_script("products-schema", products_schema)}
+{_json_ld_script("faq-schema", faq_schema)}
 <script src="assets/app.js" defer></script>
 
 </body></html>"""
 
 
 def write_seo_files():
-    """Write crawler directives, multilingual sitemap and web manifest."""
+    """Write crawler directives, multilingual sitemap with images, llms.txt and web manifest."""
     sitemap_entries = []
+    preview_image_url = f"{PUBLIC_BASE_URL}/assets/brand/xcombine-preview.png"
     for code, meta in LANGUAGES.items():
+        text = language_text(code)
         page_url = f"{PUBLIC_BASE_URL}/{meta['html'] if code != 'en' else ''}"
         alternates = "".join(
             f'<xhtml:link rel="alternate" hreflang="{alt_code}" '
@@ -1105,15 +1412,32 @@ def write_seo_files():
             f'<xhtml:link rel="alternate" hreflang="x-default" '
             f'href="{PUBLIC_BASE_URL}/"/>'
         )
+        og_alt = text.get("web_og_image_alt") or text["web_meta_title"]
+        images_xml = [
+            f"<image:image><image:loc>{html.escape(preview_image_url)}</image:loc>"
+            f"<image:title>{html.escape(og_alt)}</image:title></image:image>"
+        ]
+        for product in PRODUCTS:
+            shot = product.get("shot", "")
+            if not shot:
+                continue
+            shot_url = f"{PUBLIC_BASE_URL}/assets/web/{shot}"
+            shot_title = f"{product['name']} — {product_text(product, 'tag', code)}"
+            images_xml.append(
+                f"<image:image><image:loc>{html.escape(shot_url)}</image:loc>"
+                f"<image:title>{html.escape(shot_title)}</image:title></image:image>"
+            )
         sitemap_entries.append(
             f"<url><loc>{html.escape(page_url)}</loc>"
             f"{alternates}"
+            f"{''.join(images_xml)}"
             f"<lastmod>{date.today().isoformat()}</lastmod></url>"
         )
     sitemap = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
-        'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
+        'xmlns:xhtml="http://www.w3.org/1999/xhtml" '
+        'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
         + "\n".join(sitemap_entries)
         + "\n</urlset>\n"
     )
@@ -1153,15 +1477,17 @@ def write_seo_files():
     robots = "\n".join(
         robots_groups + [f"Sitemap: {PUBLIC_BASE_URL}/sitemap.xml", ""]
     )
-    brand = BRAND_NAME or language_text("en")["descriptor"]
+    english = language_text("en")
+    brand = BRAND_NAME or english["descriptor"]
     manifest = json.dumps(
         {
             "name": brand,
             "short_name": brand[:24],
+            "description": english["web_meta_desc"],
             "start_url": "/",
             "display": "standalone",
-            "background_color": "#05080f",
-            "theme_color": "#05080f",
+            "background_color": "#09090b",
+            "theme_color": "#09090b",
             "icons": [
                 {
                     "src": "/assets/icon-32.png",
@@ -1174,13 +1500,12 @@ def write_seo_files():
                     "sizes": "512x512",
                     "type": "image/png",
                     "purpose": "any",
-                }
+                },
             ],
         },
         ensure_ascii=False,
         indent=2,
     )
-    english = language_text("en")
     language_links = "\n".join(
         f"- [{meta['native']}]({PUBLIC_BASE_URL}/{meta['html'] if code != 'en' else ''})"
         for code, meta in LANGUAGES.items()
@@ -1193,6 +1518,9 @@ def write_seo_files():
     service_links = "\n".join(
         f"- {title}: {build_desc} ({value_desc})"
         for _, title, _, build_desc, value_desc in english["web_services_items"]
+    )
+    faq_summary = "\n".join(
+        f"- **{q}** {a}" for q, a in english.get("web_faq_items", [])
     )
     contact_lines = [
         f"- Website: {CONTACTS['website']}" if CONTACTS.get("website") else "",
@@ -1214,6 +1542,10 @@ def write_seo_files():
             "## Products",
             "",
             product_links,
+            "",
+            "## Engineering FAQ",
+            "",
+            faq_summary,
             "",
             "## Languages",
             "",
@@ -1240,7 +1572,7 @@ def write_seo_files():
         "",
         f"Canonical website: {PUBLIC_BASE_URL}/",
         "",
-        "This file contains the public marketing copy from all language versions.",
+        "This file contains the public marketing copy, services, products, process, and engineering FAQ across all language versions.",
         "",
     ]
     for code, meta in LANGUAGES.items():
@@ -1252,26 +1584,49 @@ def write_seo_files():
                 "",
                 f"URL: {page_url}",
                 "",
+                f"Meta title: {text['web_meta_title']}",
+                "",
+                f"Meta description: {text['web_meta_desc']}",
+                "",
                 f"Title: {text['cover_title_a']} {text['cover_title_b']}",
                 "",
                 f"Summary: {text['cover_lead']}",
                 "",
-                f"Products: {text['p3_title']}",
+                "### Services",
                 "",
-                f"Development: {text['p4_title']}. {text['p4_lead']}",
+            ]
+        )
+        for _, svc_title, svc_problem, svc_build, svc_value in text["web_services_items"]:
+            full_sections.append(
+                f"- **{svc_title}**: {svc_problem} {svc_build} {svc_value}"
+            )
+        full_sections.extend(
+            [
                 "",
-                f"Working model: {text['p5_title_a']} {text['p5_title_b']}. {text['p5_lead']}",
+                "### Process",
                 "",
-                f"Process: {text['p6_title']}.",
+            ]
+        )
+        for idx, (step_title, step_desc) in enumerate(text["web_process_steps"], start=1):
+            full_sections.append(f"{idx}. **{step_title}** — {step_desc}")
+        full_sections.extend(
+            [
+                "",
+                f"### Products: {text['p3_title']}",
                 "",
             ]
         )
         for product in PRODUCTS:
+            feats = "; ".join(product_text(product, "features", code))
             full_sections.extend(
                 [
-                    f"### {product['name']}",
+                    f"#### {product['name']}",
                     "",
                     product_text(product, "tag", code),
+                    "",
+                    product_text(product, "problem", code),
+                    "",
+                    f"Features: {feats}",
                     "",
                     product_text(product, "benefit", code),
                     "",
@@ -1279,6 +1634,11 @@ def write_seo_files():
                     "",
                 ]
             )
+        if text.get("web_faq_items"):
+            full_sections.extend(["### FAQ", ""])
+            for q, a in text["web_faq_items"]:
+                full_sections.extend([f"- **{q}** {a}"])
+            full_sections.append("")
     llms_full = "\n".join(full_sections)
     (SITE_DIR / "robots.txt").write_text(robots, encoding="utf-8")
     (SITE_DIR / "sitemap.xml").write_text(sitemap, encoding="utf-8")

@@ -17,9 +17,20 @@
   let docxLoadPromise = null;
   let formLoadedAt = Date.now();
 
+  const IMAGE_DIMENSIONS = {
+    "rieltix_crm.jpg": [1600, 700],
+    "mapest_platform.jpg": [1600, 689],
+    "forma_doc.jpg": [1600, 1000],
+    "rieltix_site.jpg": [1600, 1000],
+    "mapest_mobile.jpg": [600, 1298],
+  };
+
   const icons = {
     tick: '<polyline points="20 6 9 17 4 12"/>',
     out: '<path d="M7 17 17 7"/><path d="M7 7h10v10"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    message:
+      '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
     whatsapp:
       '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
     telegram: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/>',
@@ -216,6 +227,23 @@
     return `assets/web/${String(path).replace(/^assets\/web\//, "")}`;
   }
 
+  function imageDimensions(shot) {
+    const clean = String(shot || "").replace(/^assets\/web\//, "");
+    return IMAGE_DIMENSIONS[clean] || [1600, 1000];
+  }
+
+  function formatDocumentTitle(brand, metaTitle) {
+    const safeBrand = String(brand || "").trim();
+    const safeTitle = String(metaTitle || "").trim();
+    if (!safeTitle) return safeBrand;
+    if (!safeBrand) return safeTitle;
+    if (safeTitle.toLowerCase().includes(safeBrand.toLowerCase())) {
+      return safeTitle;
+    }
+    const stripped = safeTitle.replace(/\s*[|—–-]\s*xcombine\s*$/i, "").trim();
+    return `${safeBrand} — ${stripped || safeTitle}`;
+  }
+
   function webProductCard(product, text) {
     const pid = String(product.id || "");
     const name = String(product.name || "Project").trim();
@@ -239,19 +267,23 @@
     const badgeColor = ["r", "m", "f"].includes(product.badgeColor)
       ? product.badgeColor
       : "r";
+    const browserHost = url ? host(url) : name.toLowerCase();
+    const [imgW, imgH] = imageDimensions(product.shot);
 
     const mediaInner = screenshot
-      ? `<img src="${escapeHtml(screenshot)}" alt="${escapeHtml(name)} — ${escapeHtml(tag || coverSub || name)}" width="1600" height="1000" loading="lazy" decoding="async">`
+      ? `<div class="product-browser"><div class="product-browser-bar"><span class="browser-dot" aria-hidden="true"></span><span class="browser-host">${escapeHtml(browserHost)}</span></div><div class="product-browser-shot"><img src="${escapeHtml(screenshot)}" alt="${escapeHtml(name)} — ${escapeHtml(tag || coverSub || name)}" width="${imgW}" height="${imgH}" loading="lazy" decoding="async"></div></div>`
       : `<div class="product-monogram"><span>${escapeHtml(name.slice(0, 2).toUpperCase())}</span></div>`;
 
     const badges = [];
+    if (status) {
+      badges.push(
+        `<span class="badge-status"><span class="status-dot" aria-hidden="true"></span>${escapeHtml(status)}</span>`,
+      );
+    }
     if (OWN_PRODUCT_IDS.has(pid)) {
       badges.push(
         `<span class="badge-own">${escapeHtml(text.web_product_badge_own || "Own product")}</span>`,
       );
-    }
-    if (status) {
-      badges.push(`<span class="badge-status">${escapeHtml(status)}</span>`);
     }
     if (coverSub) {
       badges.push(`<span class="badge-cat">${escapeHtml(coverSub)}</span>`);
@@ -269,7 +301,7 @@
       blocks.push(
         `<div class="product-block"><span class="block-label">${escapeHtml(
           text.web_product_built_label || "What is built",
-        )}</span><ul class="product-features">${features
+        )}</span><ul class="product-features" role="list">${features
           .map((item) => `<li>${svg("tick")}<span>${escapeHtml(item)}</span></li>`)
           .join("")}</ul></div>`,
       );
@@ -305,14 +337,11 @@
 
   function heroProductPill(product) {
     const url = normalizeUrl(product.url);
-    const color = ["r", "m", "f"].includes(product.badgeColor)
-      ? product.badgeColor
-      : "r";
     const tag = url ? "a" : "div";
     const attrs = url
       ? ` href="${escapeHtml(url)}" target="_blank" rel="noopener"`
       : "";
-    return `<${tag} class="hero-product-pill"${attrs}><span class="pill-dot pill-dot-${color}"></span><span class="pill-copy"><strong>${escapeHtml(
+    return `<${tag} class="hero-product-pill"${attrs}><span class="pill-dot" aria-hidden="true"></span><span class="pill-copy"><strong>${escapeHtml(
       product.name || "Project",
     )}</strong><small>${escapeHtml(
       product.coverSub || host(url) || "",
@@ -330,6 +359,24 @@
     )}</small><strong>${escapeHtml(clean)}</strong></span><span class="direct-contact-arrow">${svg("out")}</span></a>`;
   }
 
+  function quickContactChannelRow(kind, value, text) {
+    const clean = String(value || "").trim();
+    const href = contactHref(kind, clean);
+    if (!clean || !href) return "";
+    const widgetLabelKeys = {
+      telegram: "web_widget_tg",
+      whatsapp: "web_widget_wa",
+      email: "web_widget_email",
+    };
+    const fallbackLabels = text?.contact_labels || {};
+    const titleText =
+      text?.[widgetLabelKeys[kind]] || fallbackLabels[kind] || kind;
+    const ext = kind !== "email" ? ' target="_blank" rel="noopener"' : "";
+    return `<a class="qc-channel-row" data-contact-kind="${escapeHtml(kind)}" href="${escapeHtml(href)}"${ext}><span class="qc-channel-icon">${svg(kind)}</span><span class="qc-channel-copy"><strong>${escapeHtml(
+      titleText,
+    )}</strong><small>${escapeHtml(clean)}</small></span><span class="qc-channel-arrow">${svg("out")}</span></a>`;
+  }
+
   function renderProfile(nextProfile) {
     profile = nextProfile;
     const brand = profile.brand?.trim() || profile.descriptor;
@@ -342,7 +389,7 @@
       .forEach((node) => {
         node.textContent = brand;
       });
-    document.title = `${brand} — ${metaTitle}`;
+    document.title = formatDocumentTitle(brand, metaTitle);
     renderBrandHeaderAndLogo(brand, profile.logo);
     updateSeoMetadata(brand);
     renderEditableText();
@@ -367,6 +414,8 @@
         if (!customLogo) {
           customLogo = document.createElement("img");
           customLogo.className = "brand-logo-custom";
+          customLogo.width = 140;
+          customLogo.height = 28;
           customLogo.alt = "";
           webBrand.prepend(customLogo);
         }
@@ -394,6 +443,8 @@
       if (!image) {
         image = document.createElement("img");
         image.className = "brand-logo";
+        image.width = 112;
+        image.height = 24;
         image.alt = "";
         const svgNode = markNode.querySelector("svg");
         if (svgNode) svgNode.replaceWith(image);
@@ -410,13 +461,14 @@
       profile.text?.web_meta_title ||
       profile.text?.brand_submark ||
       profile.docLabel;
+    const formattedTitle = formatDocumentTitle(brand, metaTitle);
     const values = {
       "meta[name='description']": description,
       "meta[property='og:site_name']": brand,
       "meta[property='og:description']": description,
       "meta[name='twitter:description']": description,
-      "meta[property='og:title']": `${brand} — ${metaTitle}`,
-      "meta[name='twitter:title']": `${brand} — ${metaTitle}`,
+      "meta[property='og:title']": formattedTitle,
+      "meta[name='twitter:title']": formattedTitle,
     };
     Object.entries(values).forEach(([selector, value]) => {
       const node = document.querySelector(selector);
@@ -509,12 +561,27 @@
 
   function renderContacts() {
     const container = document.getElementById("direct-contacts");
-    if (!container) return;
-    container.innerHTML = ["telegram", "whatsapp", "email"]
-      .map((kind) =>
-        directContactCard(kind, profile.contacts?.[kind] || "", profile.text),
-      )
-      .join("");
+    if (container) {
+      container.innerHTML = ["telegram", "whatsapp", "email"]
+        .map((kind) =>
+          directContactCard(kind, profile.contacts?.[kind] || "", profile.text),
+        )
+        .join("");
+    }
+    const quickChannels = document.getElementById("quick-contact-channels");
+    if (quickChannels) {
+      const html = ["telegram", "whatsapp", "email"]
+        .map((kind) =>
+          quickContactChannelRow(
+            kind,
+            profile.contacts?.[kind] || "",
+            profile.text,
+          ),
+        )
+        .join("");
+      quickChannels.innerHTML = html;
+      quickChannels.hidden = !html.trim();
+    }
   }
 
   function openEditor() {
@@ -1652,7 +1719,7 @@
   function detectPreferredLanguage(supportedCodes) {
     const ua = navigator.userAgent || "";
     if (
-      /(bot|crawl|spider|slurp|lighthouse|facebookexternalhit|whatsapp|telegrambot|twitterbot|discordbot|preview)/i.test(
+      /(bot|crawl|spider|slurp|lighthouse|facebookexternalhit|whatsapp|telegrambot|twitterbot|discordbot|preview|perplexity|chatgpt|claude|oai-searchbot|applebot|bingpreview|google-inspectiontool|yandex|duckduck|bytespider|xai-crawler)/i.test(
         ua,
       )
     ) {
@@ -2037,6 +2104,313 @@
     });
   }
 
+  function initQuickContactWidget() {
+    const widget = document.getElementById("quick-contact-widget");
+    const trigger = document.getElementById("quick-contact-trigger");
+    const panel = document.getElementById("quick-contact-panel");
+    const closeBtn = document.getElementById("quick-contact-close");
+    const fullBriefLink = document.getElementById("quick-contact-full-brief");
+    const form = document.getElementById("quick-lead-form");
+    const contactInput = document.getElementById("quick-lead-contact");
+    const messageInput = document.getElementById("quick-lead-message");
+    const honeypotInput = document.getElementById("quick-lead-company-website");
+    const errorBox = document.getElementById("quick-lead-error");
+    const submitBtn = document.getElementById("quick-lead-submit");
+    const submitLabel = submitBtn?.querySelector(".qc-submit-label");
+    const successBox = document.getElementById("quick-lead-success");
+    const resetBtn = document.getElementById("quick-lead-reset");
+
+    if (!widget || !trigger || !panel) return;
+
+    let isOpen = false;
+
+    const setQuickError = (msg) => {
+      if (!errorBox) return;
+      if (msg) {
+        errorBox.textContent = msg;
+        errorBox.hidden = false;
+      } else {
+        errorBox.textContent = "";
+        errorBox.hidden = true;
+      }
+    };
+
+    const getSelectedChannel = () => {
+      const checked = form?.querySelector('input[name="quick_channel"]:checked');
+      return checked ? checked.value : "telegram";
+    };
+
+    const updateChannelHints = () => {
+      if (!contactInput) return;
+      const channel = getSelectedChannel();
+      const placeholders = profile.text?.web_form_contact_placeholders || {};
+      if (placeholders[channel]) {
+        contactInput.placeholder = placeholders[channel];
+      } else if (profile.text?.web_widget_quick_contact) {
+        contactInput.placeholder = profile.text.web_widget_quick_contact;
+      }
+      if (channel === "email") {
+        contactInput.inputMode = "email";
+        contactInput.autocomplete = "email";
+      } else if (channel === "whatsapp") {
+        contactInput.inputMode = "tel";
+        contactInput.autocomplete = "tel";
+      } else {
+        contactInput.inputMode = "text";
+        contactInput.autocomplete = "tel";
+      }
+      contactInput.removeAttribute("aria-invalid");
+      setQuickError("");
+    };
+
+    const openPanel = () => {
+      if (isOpen) return;
+      isOpen = true;
+      panel.hidden = false;
+      widget.classList.add("is-open");
+      trigger.setAttribute("aria-expanded", "true");
+      updateChannelHints();
+      requestAnimationFrame(() => {
+        if (form && !form.hidden && contactInput) {
+          contactInput.focus({ preventScroll: true });
+        } else {
+          closeBtn?.focus({ preventScroll: true });
+        }
+      });
+    };
+
+    const closePanel = ({ returnFocus = false } = {}) => {
+      if (!isOpen) return;
+      isOpen = false;
+      panel.hidden = true;
+      widget.classList.remove("is-open");
+      trigger.setAttribute("aria-expanded", "false");
+      if (returnFocus) {
+        trigger.focus({ preventScroll: true });
+      }
+    };
+
+    trigger.addEventListener("click", () => {
+      if (isOpen) closePanel({ returnFocus: true });
+      else openPanel();
+    });
+
+    closeBtn?.addEventListener("click", () => {
+      closePanel({ returnFocus: true });
+    });
+
+    document.addEventListener("click", (event) => {
+      if (!isOpen) return;
+      if (!widget.contains(event.target)) {
+        closePanel({ returnFocus: false });
+      }
+    });
+
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && isOpen && !editorOpen) {
+        event.preventDefault();
+        closePanel({ returnFocus: true });
+      }
+    });
+
+    fullBriefLink?.addEventListener("click", (event) => {
+      event.preventDefault();
+      closePanel({ returnFocus: false });
+      const contactSection = document.getElementById("contact");
+      const mainMessage = document.getElementById("lead-message");
+      contactSection?.scrollIntoView({ behavior: "smooth", block: "start" });
+      setTimeout(() => {
+        mainMessage?.focus();
+      }, 260);
+    });
+
+    if (!form) return;
+
+    form.querySelectorAll('input[name="quick_channel"]').forEach((radio) => {
+      radio.addEventListener("change", updateChannelHints);
+    });
+
+    contactInput?.addEventListener("input", () => {
+      if ((contactInput.value || "").trim()) {
+        contactInput.removeAttribute("aria-invalid");
+        setQuickError("");
+      }
+    });
+
+    messageInput?.addEventListener("input", () => {
+      if ((messageInput.value || "").trim().length >= 10) {
+        messageInput.removeAttribute("aria-invalid");
+        setQuickError("");
+      }
+    });
+
+    const validateQuickForm = () => {
+      const t = profile.text || {};
+      const channel = getSelectedChannel();
+      const contact = (contactInput?.value || "").trim();
+      const message = (messageInput?.value || "").trim();
+
+      contactInput?.removeAttribute("aria-invalid");
+      messageInput?.removeAttribute("aria-invalid");
+
+      if (!contact) {
+        contactInput?.setAttribute("aria-invalid", "true");
+        setQuickError(
+          t.web_form_err_contact || "Please enter your contact details.",
+        );
+        contactInput?.focus();
+        return false;
+      }
+
+      if (channel === "email") {
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(contact)) {
+          contactInput?.setAttribute("aria-invalid", "true");
+          setQuickError(
+            t.web_form_err_email || "Please enter a valid email address.",
+          );
+          contactInput?.focus();
+          return false;
+        }
+      } else if (channel === "whatsapp") {
+        const digits = contact.replace(/\D/g, "");
+        if (
+          !/^[+\d\s().-]{7,40}$/.test(contact) ||
+          digits.length < 7 ||
+          digits.length > 16
+        ) {
+          contactInput?.setAttribute("aria-invalid", "true");
+          setQuickError(
+            t.web_form_err_phone || "Please enter a valid phone number.",
+          );
+          contactInput?.focus();
+          return false;
+        }
+      } else {
+        const digits = contact.replace(/\D/g, "");
+        const okTg =
+          /^@?[A-Za-z0-9_]{3,64}$/.test(contact) ||
+          /^(?:https?:\/\/)?(?:t\.me|telegram\.me)\/[A-Za-z0-9_+]{3,64}\/?$/i.test(
+            contact,
+          ) ||
+          (/^[+\d\s().-]{7,40}$/.test(contact) &&
+            digits.length >= 7 &&
+            digits.length <= 16);
+        if (!okTg) {
+          contactInput?.setAttribute("aria-invalid", "true");
+          setQuickError(
+            t.web_form_err_telegram ||
+              "Please enter a Telegram @username, t.me link or phone number.",
+          );
+          contactInput?.focus();
+          return false;
+        }
+      }
+
+      if (message.length < 10) {
+        messageInput?.setAttribute("aria-invalid", "true");
+        setQuickError(
+          t.web_form_err_task ||
+            "Please describe your task (at least 10 characters).",
+        );
+        messageInput?.focus();
+        return false;
+      }
+
+      setQuickError("");
+      return true;
+    };
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!validateQuickForm()) return;
+
+      const t = profile.text || {};
+      const defaultSubmitText =
+        t.web_widget_quick_send || submitLabel?.textContent || "Send quick note";
+      if (submitBtn) submitBtn.disabled = true;
+      if (submitLabel) {
+        submitLabel.textContent = t.web_form_sending || "Sending…";
+      }
+
+      try {
+        if (!serverMode) {
+          throw new Error("Offline preview");
+        }
+        const response = await fetch("/api/lead", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: (messageInput?.value || "").trim(),
+            channel: getSelectedChannel(),
+            contact: (contactInput?.value || "").trim(),
+            name: "",
+            company_website: honeypotInput?.value || "",
+            lang: profile.lang || baseConfig.lang || "en",
+            page_url: window.location.pathname,
+            elapsed_ms: Math.max(0, Math.round(Date.now() - formLoadedAt)),
+          }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok) {
+          const code = data.code || "";
+          if (response.status === 429 || code === "rate_limited") {
+            setQuickError(
+              t.web_form_err_rate ||
+                "Too many requests. Please wait a few minutes.",
+            );
+          } else if (code === "task_too_short") {
+            messageInput?.setAttribute("aria-invalid", "true");
+            setQuickError(t.web_form_err_task || data.error);
+            messageInput?.focus();
+          } else if (code === "invalid_email") {
+            contactInput?.setAttribute("aria-invalid", "true");
+            setQuickError(t.web_form_err_email || data.error);
+            contactInput?.focus();
+          } else if (code === "invalid_phone") {
+            contactInput?.setAttribute("aria-invalid", "true");
+            setQuickError(t.web_form_err_phone || data.error);
+            contactInput?.focus();
+          } else if (code === "invalid_telegram") {
+            contactInput?.setAttribute("aria-invalid", "true");
+            setQuickError(t.web_form_err_telegram || data.error);
+            contactInput?.focus();
+          } else {
+            setQuickError(
+              t.web_form_err_generic ||
+                data.error ||
+                "Unable to submit right now.",
+            );
+          }
+          return;
+        }
+
+        form.hidden = true;
+        if (successBox) {
+          successBox.hidden = false;
+          resetBtn?.focus();
+        }
+      } catch {
+        setQuickError(
+          t.web_form_err_generic ||
+            "Unable to submit right now. Please contact us via Telegram, WhatsApp or Email.",
+        );
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+        if (submitLabel) submitLabel.textContent = defaultSubmitText;
+      }
+    });
+
+    resetBtn?.addEventListener("click", () => {
+      form.reset();
+      formLoadedAt = Date.now();
+      updateChannelHints();
+      setQuickError("");
+      if (successBox) successBox.hidden = true;
+      form.hidden = false;
+      contactInput?.focus();
+    });
+  }
+
   async function init() {
     initLanguageChooser();
     buildEditor();
@@ -2045,6 +2419,7 @@
     profile = mergeProfile(baseConfig, store, published);
     renderProfile(profile);
     initLeadForm();
+    initQuickContactWidget();
     window.profileEditor = {
       open: openEditor,
       save: saveEditor,

@@ -1,6 +1,6 @@
 # xcombine
 
-> xcombine builds custom CRM systems, AI assistants, workflow automations, web platforms and commercial software products (Rieltix, Mapest, Forma).
+> Engineering studio building custom CRM, WhatsApp & Telegram AI bots, API automation & SaaS. Makers of Rieltix, Mapest & Forma. Talk directly to engineers.
 
 Canonical website: https://xcombine.xyz/
 Primary page: https://xcombine.xyz/
@@ -17,6 +17,15 @@ Primary page: https://xcombine.xyz/
 - [Rieltix](https://rieltix.com/): CRM for real estate agencies
 - [Mapest](https://mapest.app/): Property search & listings platform
 - [Forma](https://forma.ink/): Smart document builder with AI
+
+## Engineering FAQ
+
+- **How are projects priced and what engagement models do you offer?** We work in three clear formats: fixed-scope milestones for well-defined builds, time-and-materials sprints for evolving systems, or licensing and product partnership for reusable tools. After a brief technical scoping call, you receive an architecture outline, stage breakdown, and exact budget before work begins.
+- **What is a realistic timeline to launch an MVP?** Focused Telegram or WhatsApp AI bots and API automations typically ship in 1–3 weeks. A custom CRM, client portal, or operational SaaS MVP takes 4–8 weeks, with weekly working builds deployed to staging so your team can test real flows early.
+- **Do we receive full source code and IP ownership?** Yes. For custom development, 100% of the source code, Git repository history, database schemas, and intellectual property transfer to your company upon payment — zero vendor lock-in. For shared product partnerships, ownership and licensing terms are defined in writing upfront.
+- **Can you integrate with our existing CRM, APIs, Telegram, and WhatsApp?** Yes. We build production integrations with Telegram Bot API, WhatsApp Business API, REST and GraphQL APIs, webhooks, payment gateways (Stripe and local banks), Google Sheets, accounting/ERP tools, and CRMs like HubSpot, Pipedrive, or custom databases.
+- **How do post-launch support, monitoring, and SLA work?** Every launch includes production deployment, automated error logging, team onboarding, and a warranty stabilization period. Afterward, you can choose an ongoing monthly support SLA for uptime monitoring and iterations, or request new features on demand.
+- **Which timezones and languages does your team work in?** We collaborate remotely with teams across Europe, the UK, North America, Ukraine, and Southeast Asia via structured async updates and scheduled calls. Communication, interfaces, and documentation are delivered in English, Ukrainian, Indonesian, German, and Spanish.
 
 ## Languages
 
