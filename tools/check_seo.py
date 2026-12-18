@@ -201,8 +201,8 @@ def main() -> None:
     assert manifest.get("name")
     assert manifest.get("short_name")
     assert manifest.get("description")
-    assert manifest.get("background_color") == "#09090b"
-    assert manifest.get("theme_color") == "#09090b"
+    assert manifest.get("background_color") == "#060912"
+    assert manifest.get("theme_color") == "#060912"
     assert manifest.get("icons"), "site.webmanifest must declare icons"
     for icon in manifest["icons"]:
         icon_src = icon["src"].lstrip("/")
@@ -228,7 +228,7 @@ def main() -> None:
         )
         desc = parser.meta.get("description", "")
         assert 120 <= len(desc) <= 165, f"{lang}: meta description length {len(desc)}"
-        assert parser.meta.get("theme-color") == "#09090b"
+        assert parser.meta.get("theme-color") == "#060912"
         assert "index" in parser.meta.get("robots", "")
 
         # Open Graph + Twitter Cards + Locales
@@ -286,6 +286,20 @@ def main() -> None:
         assert any(
             s.startswith("assets/web.css?v=") for s in parser.stylesheets
         ), f"{lang}: missing ?v= cache-buster on assets/web.css"
+        required_scripts = (
+            "assets/vendor/lenis.min.js",
+            "assets/vendor/gsap.min.js",
+            "assets/vendor/ScrollTrigger.min.js",
+            "assets/vendor/Flip.min.js",
+            "assets/vendor/SplitText.min.js",
+            "assets/motion.js",
+            "assets/app.js",
+        )
+        for script_rel in required_scripts:
+            assert (site_dir / script_rel).exists(), f"Missing script asset: {script_rel}"
+            assert f"{script_rel}?v=" in raw_html, (
+                f"{lang}: missing cache-busted script ref for {script_rel}"
+            )
 
         # Semantic landmarks, skip link, widget & headings
         assert {"header", "nav", "main", "section", "article", "footer", "aside"} <= parser.landmarks

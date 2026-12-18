@@ -1488,8 +1488,8 @@ def site_manifest():
             "short_name": store["brand"][:24],
             "start_url": "/",
             "display": "standalone",
-            "background_color": "#09090b",
-            "theme_color": "#09090b",
+            "background_color": "#060912",
+            "theme_color": "#060912",
             "icons": [
                 {
                     "src": logo,

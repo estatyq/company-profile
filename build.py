@@ -539,13 +539,26 @@ def _render_web_product_card(product: dict, t: dict) -> str:
             f'alt="{e(name)} — {e(tag or cover_sub or name)}" '
             f'width="{img_w}" height="{img_h}" loading="lazy" decoding="async">'
         )
+        hotspots = (t.get("web_product_hotspots") or {}).get(pid) or []
+        hotspots_html = "".join(
+            f'<div class="shot-hotspot" style="--hx: {int(pin["x"])}%; --hy: {int(pin["y"])}%;">'
+            f'<button type="button" class="hotspot-dot" aria-expanded="false" aria-label="{e(pin["label"])}">'
+            f'<span aria-hidden="true">+</span>'
+            f'</button>'
+            f'<div class="hotspot-popover" role="region" aria-label="{e(pin["label"])}" hidden>'
+            f'<strong>{e(pin["label"])}</strong>'
+            f'<p>{e(pin["detail"])}</p>'
+            f'</div>'
+            f'</div>'
+            for pin in hotspots
+        )
         media_inner = (
             f'<div class="product-browser">'
             f'<div class="product-browser-bar">'
             f'<span class="browser-dot" aria-hidden="true"></span>'
             f'<span class="browser-host">{e(browser_host)}</span>'
             f'</div>'
-            f'<div class="product-browser-shot">{shot_img}</div>'
+            f'<div class="product-browser-shot">{shot_img}{hotspots_html}</div>'
             f'</div>'
         )
     else:
@@ -992,12 +1005,45 @@ def render_web_site(lang):
     editor_css_v = _asset_version(ROOT / "template" / "editor.css")
     web_css_v = _asset_version(ROOT / "template" / "web.css")
     app_js_v = _asset_version(ROOT / "template" / "app.js")
+    motion_js_v = _asset_version(ROOT / "template" / "motion.js")
+    lenis_js_v = _asset_version(ROOT / "template" / "vendor" / "lenis.min.js")
+    gsap_js_v = _asset_version(ROOT / "template" / "vendor" / "gsap.min.js")
+    st_js_v = _asset_version(ROOT / "template" / "vendor" / "ScrollTrigger.min.js")
+    flip_js_v = _asset_version(ROOT / "template" / "vendor" / "Flip.min.js")
+    split_js_v = _asset_version(ROOT / "template" / "vendor" / "SplitText.min.js")
+
+    chaos_cards_html = "".join(
+        f'<div class="flip-card-node">'
+        f'<div><strong>{e(card["title"])}</strong><p>{e(card["meta"])}</p></div>'
+        f'<span class="flip-chaos-tag">{e(card["tag"])}</span>'
+        f'</div>'
+        for card in t.get("web_flip_chaos_cards", [])
+    )
+    ticker_items = t.get("web_ticker_items", [])
+    ticker_track_html = "".join(
+        f'<span class="ticker-item"><span class="ticker-sep" aria-hidden="true"></span>{e(item)}</span>'
+        for item in (ticker_items * 2)
+    )
+    arch_modules = t.get("web_arch_modules", [])
+    arch_modules_html = "".join(
+        f'<button type="button" class="arch-module-btn{" is-selected" if idx < 2 else ""}" '
+        f'data-arch-module="{e(mod["id"])}" '
+        f'data-name="{e(mod["name"])}" '
+        f'data-weeks="{int(mod["weeks"])}" '
+        f'data-stack="{e(mod["stack"])}" '
+        f'aria-pressed="{"true" if idx < 2 else "false"}">'
+        f'<span class="arch-module-copy"><strong>{e(mod["name"])}</strong><small>{e(mod["role"])}</small></span>'
+        f'<span class="arch-module-meta"><span>+{int(mod["weeks"])}{e(t["web_arch_weeks_unit"][:1])}</span>'
+        f'<span class="arch-check" aria-hidden="true">✓</span></span>'
+        f'</button>'
+        for idx, mod in enumerate(arch_modules)
+    )
 
     return f"""<!doctype html>
 <html lang="{t['lang']}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{e(title)}</title>
-<meta name="theme-color" content="#09090b">
+<meta name="theme-color" content="#060912">
 <meta name="description" content="{e(meta_desc)}">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
 <meta name="googlebot" content="index,follow,max-image-preview:large,max-snippet:-1">
@@ -1036,6 +1082,7 @@ def render_web_site(lang):
 </head>
 <body>
 
+<div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
 <a class="skip-link" href="#main-content">{e(t["ui_skip_to_content"])}</a>
 
 <header class="web-header">
@@ -1061,10 +1108,11 @@ def render_web_site(lang):
 <main id="main-content" class="site-main" tabindex="-1">
 
   <section class="hero-section" id="top" aria-labelledby="hero-heading">
+    <canvas class="hero-shader" id="hero-shader" aria-hidden="true"></canvas>
     <div class="site-shell hero-grid">
       <div class="hero-copy">
         <div class="section-eyebrow hero-eyebrow">
-          <span class="eyebrow-dot" aria-hidden="true"></span>
+          <span class="hero-eyebrow-code" aria-hidden="true">00 /</span>
           <span data-web-text="web_hero_eyebrow">{e(t["web_hero_eyebrow"])}</span>
         </div>
         <h1 id="hero-heading">
@@ -1084,22 +1132,38 @@ def render_web_site(lang):
       </div>
 
       <div class="hero-showcase">
-        <div class="showcase-window">
-          <div class="showcase-bar">
-            <span class="showcase-host">rieltix.com / crm</span>
-            <span class="showcase-live"><span class="live-dot" aria-hidden="true"></span>{e(profile_data["products"][0]["status"])}</span>
+        <div class="chaos-flip-stage" id="chaos-flip-stage" data-flip-mode="system">
+          <div class="showcase-window beam-frame">
+            <div class="showcase-bar">
+              <span class="showcase-host">rieltix.com / crm</span>
+              <div class="showcase-mode-switch" role="group" aria-label="Architecture mode">
+                <button type="button" class="flip-mode-btn is-active" data-flip-target="system" aria-pressed="true">{e(t["web_flip_mode_system"])}</button>
+                <button type="button" class="flip-mode-btn" data-flip-target="chaos" aria-pressed="false">{e(t["web_flip_mode_chaos"])}</button>
+              </div>
+              <span class="showcase-live"><span class="live-dot" aria-hidden="true"></span>{e(profile_data["products"][0]["status"])}</span>
+            </div>
+            <div class="showcase-window-inner">
+              <div class="showcase-shot showcase-shot-layer flip-card-node">
+                <img src="assets/web/rieltix_crm.jpg" alt="Rieltix — {e(profile_data['products'][0]['tag'])}" width="{hero_shot_w}" height="{hero_shot_h}" fetchpriority="high" decoding="async">
+              </div>
+              <div class="flip-chaos-layer">{chaos_cards_html}</div>
+            </div>
           </div>
-          <div class="showcase-shot">
-            <img src="assets/web/rieltix_crm.jpg" alt="Rieltix — {e(profile_data['products'][0]['tag'])}" width="{hero_shot_w}" height="{hero_shot_h}" fetchpriority="high" decoding="async">
+          <div class="hero-live-strip">
+            <span class="strip-label" data-web-text="web_hero_live_label">{e(t["web_hero_live_label"])}</span>
+            <div class="hero-products-list" id="hero-products-list">{hero_products_html}</div>
           </div>
-        </div>
-        <div class="hero-live-strip">
-          <span class="strip-label" data-web-text="web_hero_live_label">{e(t["web_hero_live_label"])}</span>
-          <div class="hero-products-list" id="hero-products-list">{hero_products_html}</div>
         </div>
       </div>
     </div>
   </section>
+
+  <div class="telemetry-ticker" id="telemetry-ticker" aria-label="Engineering capabilities">
+    <div class="ticker-viewport">
+      <div class="ticker-track">{ticker_track_html}</div>
+    </div>
+    <button type="button" class="ticker-pause" id="ticker-pause" aria-label="Pause capability ticker" aria-pressed="false">❚❚</button>
+  </div>
 
   <section class="site-section" id="services" aria-labelledby="services-heading">
     <span id="development" class="legacy-anchor" aria-hidden="true"></span>
@@ -1113,6 +1177,72 @@ def render_web_site(lang):
         <p class="section-lead" data-web-text="web_services_lead">{e(t["web_services_lead"])}</p>
       </div>
       <div class="services-grid">{services_html}</div>
+
+      <div class="arch-builder" id="arch-builder"
+           data-weeks-unit="{e(t['web_arch_weeks_unit'])}"
+           data-prefill-prefix="{e(t['web_arch_prefill_prefix'])}"
+           data-empty-hint="{e(t['web_arch_empty_hint'])}">
+        <div class="arch-builder-head">
+          <div>
+            <div class="section-eyebrow">
+              <span class="section-index" aria-hidden="true">01B /</span>
+              <span>{e(t["web_arch_eyebrow"])}</span>
+            </div>
+            <h3>{e(t["web_arch_title"])}</h3>
+            <p class="arch-builder-lead">{e(t["web_arch_lead"])}</p>
+          </div>
+          <div class="arch-eta-card">
+            <span class="arch-eta-label">{e(t["web_arch_eta_label"])}</span>
+            <span class="arch-eta-value"><span id="arch-eta-weeks">3</span> {e(t["web_arch_weeks_unit"])}</span>
+          </div>
+        </div>
+
+        <div class="arch-builder-grid">
+          <div class="arch-modules-list">{arch_modules_html}</div>
+          <div class="arch-canvas-card">
+            <svg class="arch-topology-svg" id="arch-topology-svg" viewBox="0 0 420 190" role="img" aria-label="{e(t['web_arch_title'])}">
+              <path class="arch-edge is-active" data-edge="crm" d="M 105 95 C 145 95, 145 95, 185 95" />
+              <path class="arch-edge is-active" data-edge="ai_bot" d="M 105 95 C 145 95, 150 38, 195 38" />
+              <path class="arch-edge" data-edge="scraper" d="M 105 95 C 145 95, 150 152, 195 152" />
+              <path class="arch-edge" data-edge="integrations" d="M 275 95 C 310 95, 310 52, 335 52" />
+              <path class="arch-edge" data-edge="billing" d="M 275 95 C 310 95, 310 138, 335 138" />
+
+              <g class="arch-node is-active" data-node="crm">
+                <rect x="16" y="73" width="90" height="44" rx="8" />
+                <text x="61" y="99">Core API</text>
+              </g>
+              <g class="arch-node is-active" data-node="ai_bot">
+                <rect x="195" y="18" width="98" height="40" rx="8" />
+                <text x="244" y="42">AI / Bots</text>
+              </g>
+              <g class="arch-node is-active" data-node="crm">
+                <rect x="185" y="74" width="92" height="42" rx="8" />
+                <text x="231" y="99">CRM DB</text>
+              </g>
+              <g class="arch-node" data-node="scraper">
+                <rect x="195" y="132" width="98" height="40" rx="8" />
+                <text x="244" y="156">Data Parser</text>
+              </g>
+              <g class="arch-node" data-node="integrations">
+                <rect x="335" y="32" width="76" height="40" rx="8" />
+                <text x="373" y="56">Sync</text>
+              </g>
+              <g class="arch-node" data-node="billing">
+                <rect x="335" y="118" width="76" height="40" rx="8" />
+                <text x="373" y="142">Docs / Pay</text>
+              </g>
+            </svg>
+
+            <div class="arch-canvas-foot">
+              <div class="arch-stack-tags" id="arch-stack-tags"></div>
+              <button type="button" class="btn-primary" id="arch-send-cta">
+                <span>{e(t["web_arch_send_cta"])}</span>
+                {icon("out")}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -1147,6 +1277,7 @@ def render_web_site(lang):
         <h2 id="process-heading" data-web-text="web_process_title">{e(t["web_process_title"])}</h2>
         <p class="section-lead" data-web-text="web_process_lead">{e(t["web_process_lead"])}</p>
       </div>
+      <div class="process-rail" aria-hidden="true"><div class="process-rail-fill" id="process-rail-fill"></div></div>
       <ol class="process-grid" role="list">{process_html}</ol>
     </div>
   </section>
@@ -1400,6 +1531,12 @@ def render_web_site(lang):
 {_json_ld_script("webpage-schema", webpage_schema)}
 {_json_ld_script("products-schema", products_schema)}
 {_json_ld_script("faq-schema", faq_schema)}
+<script src="assets/vendor/lenis.min.js?v={lenis_js_v}" defer></script>
+<script src="assets/vendor/gsap.min.js?v={gsap_js_v}" defer></script>
+<script src="assets/vendor/ScrollTrigger.min.js?v={st_js_v}" defer></script>
+<script src="assets/vendor/Flip.min.js?v={flip_js_v}" defer></script>
+<script src="assets/vendor/SplitText.min.js?v={split_js_v}" defer></script>
+<script src="assets/motion.js?v={motion_js_v}" defer></script>
 <script src="assets/app.js?v={app_js_v}" defer></script>
 
 </body></html>"""
@@ -1495,8 +1632,8 @@ def write_seo_files():
             "description": english["web_meta_desc"],
             "start_url": "/",
             "display": "standalone",
-            "background_color": "#09090b",
-            "theme_color": "#09090b",
+            "background_color": "#060912",
+            "theme_color": "#060912",
             "icons": [
                 {
                     "src": "/assets/icon-32.png",
@@ -1721,6 +1858,8 @@ async def build(preview=False):
     shutil.copy2(ROOT / "template" / "web.css", site_assets / "web.css")
     shutil.copy2(ROOT / "template" / "editor.css", site_assets / "editor.css")
     shutil.copy2(ROOT / "template" / "app.js", site_assets / "app.js")
+    shutil.copy2(ROOT / "template" / "motion.js", site_assets / "motion.js")
+    shutil.copytree(ROOT / "template" / "vendor", site_assets / "vendor", dirs_exist_ok=True)
     docx_bundle = pathlib.Path(
         r"C:\Users\maxhy\.cache\codex-runtimes\codex-primary-runtime\dependencies"
         r"\node\node_modules\docx\dist\index.iife.js"

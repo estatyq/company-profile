@@ -270,8 +270,20 @@
     const browserHost = url ? host(url) : name.toLowerCase();
     const [imgW, imgH] = imageDimensions(product.shot);
 
+    const hotspots = (text.web_product_hotspots && text.web_product_hotspots[pid]) || [];
+    const hotspotsHtml = hotspots
+      .map(
+        (pin) =>
+          `<div class="shot-hotspot" style="--hx: ${Number(pin.x) || 50}%; --hy: ${Number(pin.y) || 50}%;">` +
+          `<button type="button" class="hotspot-dot" aria-expanded="false" aria-label="${escapeHtml(pin.label || "")}">` +
+          `<span aria-hidden="true">+</span></button>` +
+          `<div class="hotspot-popover" role="region" aria-label="${escapeHtml(pin.label || "")}" hidden>` +
+          `<strong>${escapeHtml(pin.label || "")}</strong><p>${escapeHtml(pin.detail || "")}</p></div></div>`,
+      )
+      .join("");
+
     const mediaInner = screenshot
-      ? `<div class="product-browser"><div class="product-browser-bar"><span class="browser-dot" aria-hidden="true"></span><span class="browser-host">${escapeHtml(browserHost)}</span></div><div class="product-browser-shot"><img src="${escapeHtml(screenshot)}" alt="${escapeHtml(name)} — ${escapeHtml(tag || coverSub || name)}" width="${imgW}" height="${imgH}" loading="lazy" decoding="async"></div></div>`
+      ? `<div class="product-browser"><div class="product-browser-bar"><span class="browser-dot" aria-hidden="true"></span><span class="browser-host">${escapeHtml(browserHost)}</span></div><div class="product-browser-shot"><img src="${escapeHtml(screenshot)}" alt="${escapeHtml(name)} — ${escapeHtml(tag || coverSub || name)}" width="${imgW}" height="${imgH}" loading="lazy" decoding="async">${hotspotsHtml}</div></div>`
       : `<div class="product-monogram"><span>${escapeHtml(name.slice(0, 2).toUpperCase())}</span></div>`;
 
     const badges = [];
@@ -513,6 +525,9 @@
   }
 
   function renderEditableText() {
+    if (window.xcombineMotion?.revertSplit) {
+      window.xcombineMotion.revertSplit();
+    }
     const text = profile.text || {};
     const submark = document.querySelector(".mark .submark");
     if (submark && typeof text.brand_submark === "string") {
@@ -557,6 +572,9 @@
     grid.innerHTML = products
       .map((product) => webProductCard(product, profile.text || {}))
       .join("");
+    if (window.xcombineMotion?.refreshScroll) {
+      window.xcombineMotion.refreshScroll();
+    }
   }
 
   function renderContacts() {

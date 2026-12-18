@@ -203,6 +203,53 @@ async def _verify_locale_viewport(
             timeout=3000,
         )
 
+    # 9. Motion engine, WebGL hero shader, Flip toggle, Architecture configurator & Hotspots
+    if vp_name == "desktop":
+        await page.evaluate("window.scrollTo({ top: 0, behavior: 'instant' })")
+        motion_globals = await page.evaluate(
+            "() => Boolean(window.gsap && window.ScrollTrigger && window.Flip && window.Lenis)"
+        )
+        assert motion_globals, f"{lang}/{vp_name}: missing GSAP/ScrollTrigger/Flip/Lenis globals"
+
+        shader_box = await page.locator("#hero-shader").bounding_box()
+        assert shader_box and shader_box["width"] > 200 and shader_box["height"] > 200, (
+            f"{lang}/{vp_name}: invalid #hero-shader bounding box {shader_box}"
+        )
+
+        flip_stage = page.locator("#chaos-flip-stage")
+        await page.locator('[data-flip-target="chaos"]').click()
+        assert await flip_stage.get_attribute("data-flip-mode") == "chaos"
+        await page.locator('[data-flip-target="system"]').click()
+        assert await flip_stage.get_attribute("data-flip-mode") == "system"
+
+        eta_before = int((await page.locator("#arch-eta-weeks").text_content() or "0").strip())
+        unselected_mod = page.locator('#arch-builder [data-arch-module][aria-pressed="false"]').first
+        await unselected_mod.scroll_into_view_if_needed()
+        await unselected_mod.click()
+        eta_after = int((await page.locator("#arch-eta-weeks").text_content() or "0").strip())
+        assert eta_after > eta_before, (
+            f"{lang}/{vp_name}: #arch-eta-weeks did not increment ({eta_before} -> {eta_after})"
+        )
+
+        await page.locator("#arch-send-cta").click()
+        await panel.wait_for(state="visible")
+        prefilled = (await page.locator("#quick-lead-message").input_value()).strip()
+        assert len(prefilled) > 10, f"{lang}/{vp_name}: quick-lead-message was not prefilled"
+        await page.keyboard.press("Escape")
+        await panel.wait_for(state="hidden")
+
+        first_pin = page.locator(".shot-hotspot .hotspot-dot").first
+        await first_pin.scroll_into_view_if_needed()
+        await first_pin.click()
+        first_popover = page.locator(".shot-hotspot.is-open .hotspot-popover").first
+        await first_popover.wait_for(state="visible")
+        has_overflow = await page.evaluate(
+            "() => document.documentElement.scrollWidth > window.innerWidth + 1"
+        )
+        assert not has_overflow, f"{lang}/{vp_name}: horizontal overflow with open hotspot popover"
+        await page.keyboard.press("Escape")
+        await first_popover.wait_for(state="hidden")
+
     await context.close()
 
 

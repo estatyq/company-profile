@@ -4,8 +4,8 @@
   "description": "Engineering studio building custom CRM, WhatsApp & Telegram AI bots, API automation & SaaS. Makers of Rieltix, Mapest & Forma. Talk directly to engineers.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#09090b",
+  "background_color": "#060912",
+  "theme_color": "#060912",
   "icons": [
     {
       "src": "/assets/icon-32.png",
