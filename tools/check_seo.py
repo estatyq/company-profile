@@ -268,7 +268,7 @@ def main() -> None:
         }
         assert hreflang == expected_hreflang
 
-        # Preload LCP image + stylesheet order (editor.css before web.css)
+        # Preload LCP image + stylesheet order (editor.css before web.css) & cache-busting
         preload_lcp = [
             link
             for link in parser.links
@@ -277,11 +277,15 @@ def main() -> None:
             and link.get("fetchpriority") == "high"
         ]
         assert len(preload_lcp) >= 1, f"{lang}: missing LCP image preload"
-        assert "assets/editor.css" in parser.stylesheets
-        assert "assets/web.css" in parser.stylesheets
-        assert parser.stylesheets.index("assets/editor.css") < parser.stylesheets.index(
+        base_sheets = [s.split("?", 1)[0] for s in parser.stylesheets]
+        assert "assets/editor.css" in base_sheets
+        assert "assets/web.css" in base_sheets
+        assert base_sheets.index("assets/editor.css") < base_sheets.index(
             "assets/web.css"
         ), f"{lang}: editor.css must load before web.css"
+        assert any(
+            s.startswith("assets/web.css?v=") for s in parser.stylesheets
+        ), f"{lang}: missing ?v= cache-buster on assets/web.css"
 
         # Semantic landmarks, skip link, widget & headings
         assert {"header", "nav", "main", "section", "article", "footer", "aside"} <= parser.landmarks

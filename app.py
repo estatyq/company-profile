@@ -996,8 +996,15 @@ def security_headers(response):
         "connect-src 'self' https://cloudflareinsights.com https://*.cloudflareinsights.com; "
         "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
     )
-    if request.path.startswith("/admin") or request.path.startswith("/api/admin"):
+    if request.path.startswith("/assets/") or request.path.startswith("/admin-static/"):
+        if request.args.get("v"):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "no-cache, must-revalidate"
+    elif request.path.startswith("/admin") or request.path.startswith("/api/admin"):
         response.headers["Cache-Control"] = "no-store"
+    elif request.path == "/" or request.path.endswith(".html"):
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
     return response
 
 
@@ -1043,10 +1050,15 @@ def admin():
         "leadsMeta": leads_summary(),
     }
     serialized = json.dumps(bootstrap, ensure_ascii=False).replace("</", "<\\/")
+    asset_v = {
+        name: _static_version(ROOT / "admin_static", name)
+        for name in ("admin.css", "leadgen.css", "admin.js", "leadgen.js")
+    }
     return render_template(
         "admin.html",
         bootstrap_json=serialized,
         csrf_token=_csrf_token(),
+        asset_v=asset_v,
     )
 
 
@@ -1417,6 +1429,13 @@ def change_password():
     return jsonify({"ok": True})
 
 
+def _static_version(directory: pathlib.Path, filename: str) -> str:
+    try:
+        return hashlib.sha256((directory / filename).read_bytes()).hexdigest()[:10]
+    except OSError:
+        return "0"
+
+
 @app.get("/admin-static/<path:filename>")
 def admin_static(filename: str):
     return send_from_directory(ROOT / "admin_static", filename)
@@ -1469,8 +1488,8 @@ def site_manifest():
             "short_name": store["brand"][:24],
             "start_url": "/",
             "display": "standalone",
-            "background_color": "#05080f",
-            "theme_color": "#05080f",
+            "background_color": "#09090b",
+            "theme_color": "#09090b",
             "icons": [
                 {
                     "src": logo,

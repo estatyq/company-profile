@@ -6,6 +6,7 @@ Usage:
     python build.py --preview  -> Also renders PNG previews of every PDF page
 """
 import asyncio
+import hashlib
 import html
 import json
 import os
@@ -46,6 +47,11 @@ BING_SITE_VERIFICATION = os.getenv("BING_SITE_VERIFICATION", "").strip()
 YANDEX_SITE_VERIFICATION = os.getenv("YANDEX_SITE_VERIFICATION", "").strip()
 
 e = html.escape
+
+
+def _asset_version(path: pathlib.Path) -> str:
+    """Return a short deterministic content hash for cache-busting asset URLs."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:10]
 
 # --------------------------------------------------------------------------- images
 
@@ -983,6 +989,9 @@ def render_web_site(lang):
     aria_nav_languages = t.get("web_aria_nav_languages", "Available languages")
     aria_lang_select = t.get("web_aria_lang_select", "Select language")
     nav_faq_label = t.get("web_nav_faq", "FAQ")
+    editor_css_v = _asset_version(ROOT / "template" / "editor.css")
+    web_css_v = _asset_version(ROOT / "template" / "web.css")
+    app_js_v = _asset_version(ROOT / "template" / "app.js")
 
     return f"""<!doctype html>
 <html lang="{t['lang']}"><head><meta charset="utf-8">
@@ -1022,8 +1031,8 @@ def render_web_site(lang):
 <link rel="preload" as="image" href="assets/web/rieltix_crm.jpg" fetchpriority="high">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/editor.css">
-<link rel="stylesheet" href="assets/web.css">
+<link rel="stylesheet" href="assets/editor.css?v={editor_css_v}">
+<link rel="stylesheet" href="assets/web.css?v={web_css_v}">
 </head>
 <body>
 
@@ -1391,7 +1400,7 @@ def render_web_site(lang):
 {_json_ld_script("webpage-schema", webpage_schema)}
 {_json_ld_script("products-schema", products_schema)}
 {_json_ld_script("faq-schema", faq_schema)}
-<script src="assets/app.js" defer></script>
+<script src="assets/app.js?v={app_js_v}" defer></script>
 
 </body></html>"""
 

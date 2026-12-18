@@ -10,8 +10,8 @@
   <link rel="icon" href="/icon-48.png" type="image/png" sizes="48x48">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-  <link rel="stylesheet" href="/admin-static/admin.css">
-  <link rel="stylesheet" href="/admin-static/leadgen.css">
+  <link rel="stylesheet" href="/admin-static/admin.css?v={{ asset_v['admin.css'] }}">
+  <link rel="stylesheet" href="/admin-static/leadgen.css?v={{ asset_v['leadgen.css'] }}">
 </head>
 <body class="admin-page">
   <header class="admin-topbar">
@@ -1055,7 +1055,7 @@
   </dialog>
 
   <script id="admin-bootstrap" type="application/json">{{ bootstrap_json|safe }}</script>
-  <script src="/admin-static/admin.js" defer></script>
-  <script src="/admin-static/leadgen.js" defer></script>
+  <script src="/admin-static/admin.js?v={{ asset_v['admin.js'] }}" defer></script>
+  <script src="/admin-static/leadgen.js?v={{ asset_v['leadgen.js'] }}" defer></script>
 </body>
 </html>
