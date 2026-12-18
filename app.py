@@ -1422,6 +1422,15 @@ def admin_static(filename: str):
     return send_from_directory(ROOT / "admin_static", filename)
 
 
+from leadgen.blueprint import register_leadgen  # noqa: E402
+
+register_leadgen(
+    app,
+    admin_required=admin_required,
+    get_data_dir=lambda: DATA_DIR,
+)
+
+
 @app.get("/")
 def index():
     return send_from_directory(SITE_DIR, "index.html")

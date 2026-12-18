@@ -1194,3 +1194,83 @@ a {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* Workspace mode switch (All / Site editor / Leadgen cockpit) */
+.workspace-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f4f8fc;
+}
+
+.workspace-mode-switch button {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #54667c;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.workspace-mode-switch button:hover {
+  color: var(--ink);
+}
+
+.workspace-mode-switch button.active {
+  color: #fff;
+  background: var(--blue);
+  box-shadow: 0 3px 10px rgba(35, 104, 232, 0.2);
+}
+
+body.workspace-mode-editor #leadgen-hub {
+  display: none;
+}
+
+body.workspace-mode-leadgen #leads,
+body.workspace-mode-leadgen #admin-form,
+body.workspace-mode-leadgen #security,
+body.workspace-mode-leadgen .admin-savebar,
+body.workspace-mode-leadgen .workspace-heading .language-switch {
+  display: none;
+}
+
+body.workspace-mode-leadgen .admin-layout {
+  grid-template-columns: minmax(0, 1fr);
+  width: min(1560px, calc(100% - 36px));
+}
+
+body.workspace-mode-leadgen .admin-sidebar {
+  display: none;
+}
+
+body.workspace-mode-leadgen .admin-workspace {
+  padding: 28px 0 80px;
+}
+
+body.workspace-mode-leadgen .workspace-heading {
+  margin-bottom: 18px;
+}
+
+.leadgen-nav-badge {
+  background: #0aa6c2;
+}
+
+@media (max-width: 920px) {
+  .workspace-mode-switch button {
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 650px) {
+  .workspace-mode-switch {
+    display: none;
+  }
+}

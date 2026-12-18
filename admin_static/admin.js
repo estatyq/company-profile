@@ -843,12 +843,64 @@
     });
     document.querySelectorAll(".admin-sidebar nav a").forEach((link) => {
       link.addEventListener("click", () => {
+        const href = link.getAttribute("href") || "";
+        if (href === "#leadgen-hub" && document.body.classList.contains("workspace-mode-editor")) {
+          setWorkspaceMode("all");
+        } else if (href !== "#leadgen-hub" && document.body.classList.contains("workspace-mode-leadgen")) {
+          setWorkspaceMode("all");
+        }
         document
           .querySelectorAll(".admin-sidebar nav a")
           .forEach((item) => item.classList.remove("active"));
         link.classList.add("active");
       });
     });
+
+    document.querySelectorAll("[data-workspace-mode]").forEach((button) => {
+      button.addEventListener("click", () => {
+        setWorkspaceMode(button.dataset.workspaceMode || "all");
+      });
+    });
+  }
+
+  function setWorkspaceMode(mode) {
+    const allowed = new Set(["all", "editor", "leadgen"]);
+    const next = allowed.has(mode) ? mode : "all";
+    document.body.classList.remove(
+      "workspace-mode-all",
+      "workspace-mode-editor",
+      "workspace-mode-leadgen",
+    );
+    document.body.classList.add(`workspace-mode-${next}`);
+    document.querySelectorAll("[data-workspace-mode]").forEach((btn) => {
+      const active = btn.dataset.workspaceMode === next;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    const focusToggle = document.getElementById("lg-focus-toggle");
+    if (focusToggle) {
+      focusToggle.textContent =
+        next === "leadgen" ? "Показать редактор" : "Фокус: Комбайн";
+      focusToggle.setAttribute("aria-pressed", String(next === "leadgen"));
+    }
+    try {
+      sessionStorage.setItem("xcombine-admin-workspace-mode", next);
+    } catch {
+      /* ignore storage errors */
+    }
+    if (next === "leadgen") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  function initWorkspaceMode() {
+    let saved = "all";
+    try {
+      saved = sessionStorage.getItem("xcombine-admin-workspace-mode") || "all";
+    } catch {
+      saved = "all";
+    }
+    setWorkspaceMode(saved);
   }
 
   function initPasswordPanel() {
@@ -859,6 +911,18 @@
   }
 
   function init() {
+    window.xcombineAdmin = {
+      csrf,
+      showToast,
+      escapeHtml,
+      setWorkspaceMode,
+      getWorkspaceMode: () =>
+        document.body.classList.contains("workspace-mode-leadgen")
+          ? "leadgen"
+          : document.body.classList.contains("workspace-mode-editor")
+            ? "editor"
+            : "all",
+    };
     renderLeads();
     fillIdentity();
     renderLanguageTabs();
@@ -866,6 +930,7 @@
     renderProjects();
     bindEvents();
     initPasswordPanel();
+    initWorkspaceMode();
     markClean();
   }
 

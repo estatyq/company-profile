@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <meta name="csrf-token" content="">
+  <meta name="csrf-token" content="{{ csrf_token }}">
   <title>Управление сайтом — Company Profile</title>
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/icon-48.png" type="image/png" sizes="48x48">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
   <link rel="stylesheet" href="/admin-static/admin.css">
+  <link rel="stylesheet" href="/admin-static/leadgen.css">
 </head>
 <body class="admin-page">
   <header class="admin-topbar">
@@ -19,6 +20,11 @@
       <span><b>Company Profile</b><small>Панель управления</small></span>
     </a>
     <div class="admin-top-actions">
+      <div class="workspace-mode-switch" role="group" aria-label="Режим рабочей области">
+        <button type="button" class="active" data-workspace-mode="all" aria-pressed="true">Всё</button>
+        <button type="button" data-workspace-mode="editor" aria-pressed="false">Редактор сайта</button>
+        <button type="button" data-workspace-mode="leadgen" aria-pressed="false">Фокус: Комбайн</button>
+      </div>
       <a class="admin-preview-link" href="/" target="_blank" rel="noopener">Открыть сайт ↗</a>
       <form method="post" action="/admin/logout">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -36,6 +42,7 @@
         <a href="#page-copy"><span>03</span>Тексты страниц</a>
         <a href="#portfolio"><span>04</span>Портфолио</a>
         <a href="#security"><span>05</span>Безопасность</a>
+        <a href="#leadgen-hub"><span>06</span>Комбайн лидов <b id="leadgen-nav-badge" class="leads-nav-badge leadgen-nav-badge" hidden>0</b></a>
       </nav>
       <div class="sidebar-note">
         <b>Изменения на сервере</b>
@@ -142,6 +149,732 @@
           </form>
         </details>
       </section>
+
+      <section id="leadgen-hub" class="admin-section leadgen-section" aria-labelledby="leadgen-hub-heading">
+        <div class="section-title leadgen-section-head">
+          <span>06</span>
+          <div>
+            <h2 id="leadgen-hub-heading">Комбайн лидов и аутрича</h2>
+            <p>Signal-based сбор B2B-баз (Google Maps, Rieltor.ua, ASNU, UA-Region КВЭД, Hotfrog), аудит сайтов и безопасный аутрич в WhatsApp, Telegram и Email.</p>
+          </div>
+          <div class="lg-head-actions">
+            <button id="lg-active-jobs-pill" class="lg-jobs-pill" type="button" hidden>
+              <span class="lg-pulse-dot" aria-hidden="true"></span>
+              <span id="lg-active-jobs-text">Активных задач: 0</span>
+            </button>
+            <button id="lg-focus-toggle" class="admin-secondary-button" type="button" aria-pressed="false">Фокус: Комбайн</button>
+            <button id="lg-open-add-prospect" class="admin-secondary-button lg-btn-accent" type="button">＋ Контакт</button>
+            <button id="lg-refresh-all" class="admin-secondary-button" type="button">Обновить</button>
+          </div>
+        </div>
+
+        <div class="lg-kpi-grid" aria-label="Ключевые показатели базы лидов">
+          <button type="button" class="lg-kpi-card" data-lg-kpi-filter="all">
+            <span class="lg-kpi-label">Всего контактов</span>
+            <strong class="lg-kpi-value" id="lg-kpi-total">0</strong>
+            <small class="lg-kpi-sub" id="lg-kpi-total-sub">Вся база CRM</small>
+          </button>
+          <button type="button" class="lg-kpi-card lg-kpi-hot" data-lg-kpi-filter="high_pain">
+            <span class="lg-kpi-label">Горячие боли (≥60)</span>
+            <strong class="lg-kpi-value" id="lg-kpi-high-pain">0</strong>
+            <small class="lg-kpi-sub">Приоритет на аутрич</small>
+          </button>
+          <button type="button" class="lg-kpi-card lg-kpi-warn" data-lg-kpi-filter="no_site">
+            <span class="lg-kpi-label">Без сайта / битый</span>
+            <strong class="lg-kpi-value" id="lg-kpi-no-site">0</strong>
+            <small class="lg-kpi-sub">Сильный сигнал боли</small>
+          </button>
+          <button type="button" class="lg-kpi-card lg-kpi-ok" data-lg-kpi-filter="valid_email">
+            <span class="lg-kpi-label">Валидные Email</span>
+            <strong class="lg-kpi-value" id="lg-kpi-valid-email">0</strong>
+            <small class="lg-kpi-sub">MX подтверждён</small>
+          </button>
+          <button type="button" class="lg-kpi-card lg-kpi-info" data-lg-kpi-filter="contacted">
+            <span class="lg-kpi-label">Контакты сегодня</span>
+            <strong class="lg-kpi-value" id="lg-kpi-today">0</strong>
+            <small class="lg-kpi-sub" id="lg-kpi-replied-sub">Ответов: 0 · Квал.: 0</small>
+          </button>
+          <button type="button" class="lg-kpi-card lg-kpi-dnc" data-lg-kpi-filter="dnc">
+            <span class="lg-kpi-label">В DNC (стоп-лист)</span>
+            <strong class="lg-kpi-value" id="lg-kpi-dnc">0</strong>
+            <small class="lg-kpi-sub">Исключены из рассылок</small>
+          </button>
+        </div>
+
+        <div class="lg-tablist" role="tablist" aria-label="Вкладки комбайна лидов">
+          <button type="button" role="tab" id="lg-tab-prospects" class="lg-tab" data-lg-tab="prospects" aria-selected="true" tabindex="0">
+            База лидов <span class="lg-tab-badge" id="lg-tab-badge-prospects">0</span>
+          </button>
+          <button type="button" role="tab" id="lg-tab-parsers" class="lg-tab" data-lg-tab="parsers" aria-selected="false" tabindex="-1">
+            Парсеры и импорт
+          </button>
+          <button type="button" role="tab" id="lg-tab-outreach" class="lg-tab" data-lg-tab="outreach" aria-selected="false" tabindex="-1">
+            Аутрич и шаблоны
+          </button>
+          <button type="button" role="tab" id="lg-tab-jobs" class="lg-tab" data-lg-tab="jobs" aria-selected="false" tabindex="-1">
+            Задачи и логи <span class="lg-tab-badge" id="lg-tab-badge-jobs" hidden>0</span>
+          </button>
+          <button type="button" role="tab" id="lg-tab-settings" class="lg-tab" data-lg-tab="settings" aria-selected="false" tabindex="-1">
+            DNC и настройки
+          </button>
+        </div>
+
+        <!-- TAB 1: База лидов -->
+        <div role="tabpanel" id="lg-panel-prospects" aria-labelledby="lg-tab-prospects" class="lg-panel">
+          <div class="lg-panel-inner">
+            <div class="lg-filter-bar">
+              <label class="lg-search-box">
+                <span class="lg-sr-only">Поиск контактов</span>
+                <input id="lg-filter-q" type="search" placeholder="Поиск: компания, город, телефон, email, сайт, проблема…" autocomplete="off">
+              </label>
+              <select id="lg-filter-source" aria-label="Источник">
+                <option value="">Все источники</option>
+                <option value="google_maps">Google Maps</option>
+                <option value="overpass">OSM / Overpass</option>
+                <option value="rieltor_ua">Rieltor.ua</option>
+                <option value="asnu_net">ASNU.net</option>
+                <option value="ua_region_kved">UA-Region (КВЭД)</option>
+                <option value="hotfrog">Hotfrog B2B</option>
+                <option value="ai_caller">AI Caller</option>
+                <option value="import">Импорт</option>
+                <option value="manual">Вручную</option>
+              </select>
+              <select id="lg-filter-market" aria-label="Рынок">
+                <option value="">Все рынки</option>
+                <option value="UA">UA (Украина)</option>
+                <option value="EN">EN (UK/US/SG/AU)</option>
+                <option value="ID">ID (Индонезия)</option>
+              </select>
+              <select id="lg-filter-status" aria-label="Статус">
+                <option value="">Все статусы</option>
+                <option value="new">Новый</option>
+                <option value="audited">Проверен</option>
+                <option value="queued">В очереди</option>
+                <option value="contacted">Контакт был</option>
+                <option value="replied">Ответил</option>
+                <option value="qualified">Квалифицирован</option>
+                <option value="won">Сделка</option>
+                <option value="archived">Архив</option>
+                <option value="dnc">DNC</option>
+              </select>
+              <select id="lg-filter-track" aria-label="Оффер-трек">
+                <option value="">Все оффер-треки</option>
+                <option value="real_estate_crm">CRM для АН</option>
+                <option value="smb_site_auto">Сайт + автоматизация</option>
+                <option value="ai_bot_missed_calls">AI-бот (пропущенные)</option>
+                <option value="gbp_rescue">Спасение GBP/сайта</option>
+              </select>
+              <select id="lg-filter-site-status" aria-label="Статус сайта">
+                <option value="">Любой сайт</option>
+                <option value="no_site_or_broken">Без сайта / битый / соцсети</option>
+                <option value="no_site">Нет сайта</option>
+                <option value="social_only">Только соцсети</option>
+                <option value="broken">Битый / ошибка</option>
+                <option value="no_https">Нет HTTPS</option>
+                <option value="no_capture">Нет формы захвата</option>
+                <option value="slow">Медленный сайт</option>
+                <option value="ok">Сайт ОК</option>
+                <option value="has_site">Есть сайт (не проверен)</option>
+                <option value="unknown">Неизвестно</option>
+              </select>
+              <label class="lg-range-control" title="Минимальный Pain Score">
+                <span>Боль ≥ <output id="lg-filter-min-pain-out">0</output></span>
+                <input id="lg-filter-min-pain" type="range" min="0" max="90" step="10" value="0">
+              </label>
+              <select id="lg-filter-sort" aria-label="Сортировка">
+                <option value="pain_desc">Боль ↓ (горячие)</option>
+                <option value="newest">Сначала новые</option>
+                <option value="rating_asc">Рейтинг ↑</option>
+                <option value="reviews_desc">Отзывы ↓</option>
+              </select>
+            </div>
+
+            <div class="lg-toolbar">
+              <div class="lg-toolbar-left">
+                <span id="lg-results-summary" class="lg-muted-meta">Загрузка базы…</span>
+                <button id="lg-reset-filters" class="lg-link-btn" type="button" hidden>Сбросить фильтры</button>
+              </div>
+              <div class="lg-toolbar-right">
+                <button id="lg-btn-add-prospect" class="admin-secondary-button" type="button">＋ Добавить контакт вручную</button>
+                <div class="lg-export-group">
+                  <select id="lg-export-format" aria-label="Формат экспорта">
+                    <option value="standard">CSV: Стандартный</option>
+                    <option value="xcombine_mailer">CSV: xcombine_mailer</option>
+                    <option value="ai_caller">CSV: AI Caller</option>
+                    <option value="phones_txt">TXT: Телефоны</option>
+                  </select>
+                  <button id="lg-btn-export" class="admin-secondary-button" type="button">Экспорт ↘</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="lg-prospects-error" class="lg-inline-alert lg-alert-error" hidden></div>
+
+            <div tabindex="0" role="region" aria-labelledby="lg-prospects-caption" class="lg-table-wrap">
+              <table class="lg-table" id="lg-prospects-table">
+                <caption id="lg-prospects-caption" class="lg-sr-only">Список собранных B2B-лидов и сигналов боли</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Компания / Контакт</th>
+                    <th scope="col">Источник и трек</th>
+                    <th scope="col">Боль (0–100)</th>
+                    <th scope="col">Контакты и сайт</th>
+                    <th scope="col">Статус</th>
+                    <th scope="col">Действия</th>
+                  </tr>
+                </thead>
+                <tbody id="lg-prospects-tbody">
+                  <tr>
+                    <td colspan="6" class="lg-table-empty">Загружаем контакты…</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="lg-pagination" id="lg-pagination">
+              <div class="lg-pagination-controls">
+                <button id="lg-page-prev" class="admin-secondary-button" type="button" disabled>← Назад</button>
+                <span id="lg-page-info" class="lg-muted-meta">Стр. 1 из 1</span>
+                <button id="lg-page-next" class="admin-secondary-button" type="button" disabled>Вперёд →</button>
+              </div>
+              <label class="lg-page-size">
+                <span>На странице</span>
+                <select id="lg-page-limit" aria-label="Строк на странице">
+                  <option value="25" selected>25</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Парсеры и импорт -->
+        <div role="tabpanel" id="lg-panel-parsers" aria-labelledby="lg-tab-parsers" class="lg-panel" hidden>
+          <div class="lg-panel-inner">
+            <div class="lg-subhead">
+              <h3>Запуск парсеров в фоне</h3>
+              <p>Парсеры работают асинхронно, сохраняют контакты с дедупликацией и сразу рассчитывают Pain Score.</p>
+            </div>
+
+            <div class="lg-cards-grid">
+              <!-- Card 1: Google Maps -->
+              <form class="lg-launcher-card" id="lg-form-google-maps" data-lg-scraper="google_maps">
+                <div class="lg-card-head">
+                  <div>
+                    <span class="lg-card-kicker">SIGNAL COLLECTOR</span>
+                    <h4>Google Maps + Сигналы боли</h4>
+                  </div>
+                  <span class="lg-source-chip">Places / OSM</span>
+                </div>
+                <p class="lg-card-desc">Поиск локальных бизнесов с проверкой сайта, SSL, наличия формы захвата и жалоб в отзывах.</p>
+                <div class="lg-form-grid">
+                  <label class="admin-field">
+                    <span>Запрос / ниша</span>
+                    <input name="query" type="text" required placeholder="стоматология, СТО, real estate" value="стоматология">
+                  </label>
+                  <label class="admin-field">
+                    <span>Город</span>
+                    <input name="city" type="text" required placeholder="Киев, Львов, Bali, London" value="Киев">
+                  </label>
+                  <label class="admin-field">
+                    <span>Рынок</span>
+                    <select name="market">
+                      <option value="UA" selected>UA (Украина)</option>
+                      <option value="EN">EN (UK/US/SG/AU)</option>
+                      <option value="ID">ID (Индонезия/Бали)</option>
+                    </select>
+                  </label>
+                  <label class="admin-field">
+                    <span>Режим сбора</span>
+                    <select name="mode">
+                      <option value="auto" selected>Авто (Places → Overpass)</option>
+                      <option value="google_places">Google Places API (New)</option>
+                      <option value="overpass">Overpass / OSM (без ключа)</option>
+                    </select>
+                  </label>
+                  <label class="admin-field">
+                    <span>Лимит компаний</span>
+                    <input name="limit" type="number" min="5" max="200" value="40">
+                  </label>
+                  <label class="admin-field">
+                    <span>Страна (опц.)</span>
+                    <input name="country" type="text" placeholder="Ukraine / UK / Indonesia">
+                  </label>
+                </div>
+                <div class="lg-checks-row">
+                  <label class="lg-checkbox"><input type="checkbox" name="audit_sites" checked><span>Аудит сайтов (SSL/форма)</span></label>
+                  <label class="lg-checkbox"><input type="checkbox" name="extract_emails" checked><span>Искать email на сайте</span></label>
+                </div>
+                <button class="admin-primary-button lg-btn-full" type="submit">Запустить Google Maps</button>
+              </form>
+
+              <!-- Card 2: Realtors UA -->
+              <form class="lg-launcher-card" id="lg-form-realtors-ua" data-lg-scraper="realtors_ua">
+                <div class="lg-card-head">
+                  <div>
+                    <span class="lg-card-kicker">REAL ESTATE UA</span>
+                    <h4>Риелторы UA (Rieltor.ua + ASNU)</h4>
+                  </div>
+                  <span class="lg-source-chip">UA · 380</span>
+                </div>
+                <p class="lg-card-desc">Свежие контакты частных риелторов и агентств с нормализацией UA-номеров и отсевом +7.</p>
+                <div class="lg-form-grid">
+                  <label class="admin-field lg-span-2">
+                    <span>Города (через запятую)</span>
+                    <input name="cities" type="text" required value="kyiv, lviv, odesa, dnipro" placeholder="kyiv, lviv, odesa, dnipro, kharkiv">
+                  </label>
+                  <label class="admin-field">
+                    <span>Страниц на город</span>
+                    <input name="pages_per_city" type="number" min="1" max="10" value="2">
+                  </label>
+                  <label class="admin-field">
+                    <span>Лимит контактов</span>
+                    <input name="limit" type="number" min="10" max="500" value="80">
+                  </label>
+                </div>
+                <div class="lg-checks-row">
+                  <label class="lg-checkbox"><input type="checkbox" name="include_asnu" checked><span>Включить АФНУ (ASNU.net)</span></label>
+                </div>
+                <button class="admin-primary-button lg-btn-full" type="submit">Собрать риелторов UA</button>
+              </form>
+
+              <!-- Card 3: UA-Region KVED -->
+              <form class="lg-launcher-card" id="lg-form-ua-region" data-lg-scraper="ua_region_kved">
+                <div class="lg-card-head">
+                  <div>
+                    <span class="lg-card-kicker">B2B КАТАЛОГ UA</span>
+                    <h4>UA-Region по коду КВЭД</h4>
+                  </div>
+                  <span class="lg-source-chip">КВЭД · UA</span>
+                </div>
+                <p class="lg-card-desc">Парсинг юрлиц и ФОП Украины по КВЭД с быстрым аудитом сайтов и извлечением почт.</p>
+                <div class="lg-preset-chips" id="lg-kved-presets" aria-label="Пресеты КВЭД">
+                  <button type="button" class="lg-chip-btn active" data-kved="68.31">68.31 АН</button>
+                  <button type="button" class="lg-chip-btn" data-kved="45.20">45.20 СТО</button>
+                  <button type="button" class="lg-chip-btn" data-kved="86.23">86.23 Стоматологии</button>
+                  <button type="button" class="lg-chip-btn" data-kved="96.02">96.02 Салоны</button>
+                  <button type="button" class="lg-chip-btn" data-kved="43.39">43.39 Стройка</button>
+                  <button type="button" class="lg-chip-btn" data-kved="31.09">31.09 Мебель</button>
+                  <button type="button" class="lg-chip-btn" data-kved="69.10">69.10 Юристы</button>
+                </div>
+                <div class="lg-form-grid">
+                  <label class="admin-field">
+                    <span>Код КВЭД</span>
+                    <input name="kved" id="lg-kved-input" type="text" required value="68.31" placeholder="68.31">
+                  </label>
+                  <label class="admin-field">
+                    <span>Город (фильтр, опц.)</span>
+                    <input name="city" type="text" placeholder="Київ, Львів…">
+                  </label>
+                  <label class="admin-field">
+                    <span>Лимит компаний</span>
+                    <input name="limit" type="number" min="5" max="300" value="60">
+                  </label>
+                </div>
+                <div class="lg-checks-row">
+                  <label class="lg-checkbox"><input type="checkbox" name="audit_sites" checked><span>Аудит сайтов и поиск email</span></label>
+                </div>
+                <button class="admin-primary-button lg-btn-full" type="submit">Запустить UA-Region</button>
+              </form>
+
+              <!-- Card 4: Hotfrog B2B -->
+              <form class="lg-launcher-card" id="lg-form-hotfrog" data-lg-scraper="hotfrog">
+                <div class="lg-card-head">
+                  <div>
+                    <span class="lg-card-kicker">INTERNATIONAL B2B</span>
+                    <h4>Hotfrog B2B (EN / ID)</h4>
+                  </div>
+                  <span class="lg-source-chip">UK · US · ID</span>
+                </div>
+                <p class="lg-card-desc">Международный сбор B2B-компаний на англоязычных рынках и в Индонезии / Бали.</p>
+                <div class="lg-form-grid">
+                  <label class="admin-field">
+                    <span>Рынок</span>
+                    <select name="market">
+                      <option value="ALL" selected>ALL (EN + ID)</option>
+                      <option value="EN">EN (UK/US/SG/AU)</option>
+                      <option value="ID">ID (Индонезия/Бали)</option>
+                    </select>
+                  </label>
+                  <label class="admin-field">
+                    <span>Лимит компаний</span>
+                    <input name="limit" type="number" min="5" max="300" value="60">
+                  </label>
+                  <label class="admin-field lg-span-2">
+                    <span>Категория / ниша (опц.)</span>
+                    <input name="niche" type="text" placeholder="real estate, clinic, villa rental, logistics">
+                  </label>
+                </div>
+                <div class="lg-checks-row">
+                  <label class="lg-checkbox"><input type="checkbox" name="audit_sites" checked><span>Аудит сайтов и поиск email</span></label>
+                </div>
+                <button class="admin-primary-button lg-btn-full" type="submit">Запустить Hotfrog B2B</button>
+              </form>
+            </div>
+
+            <div class="lg-import-grid">
+              <!-- Import file or text -->
+              <form class="lg-box-card" id="lg-import-form">
+                <div class="lg-card-head">
+                  <h4>Импорт баз (CSV / JSON / TXT)</h4>
+                  <span class="lg-source-chip">Auto-detect</span>
+                </div>
+                <p class="lg-card-desc">Поддерживает экспорты Google Maps (gosom / Apify), crm-mailing, xcombine-leads, а также списки телефонов, email и @username.</p>
+                <div class="lg-form-grid">
+                  <label class="admin-field lg-span-2">
+                    <span>Загрузить файл (.csv, .json, .txt)</span>
+                    <input id="lg-import-file" name="file" type="file" accept=".csv,.json,.txt,text/csv,application/json,text/plain">
+                  </label>
+                  <label class="admin-field lg-span-2">
+                    <span>Или вставьте данные текстом</span>
+                    <textarea id="lg-import-text" name="text" rows="4" placeholder="CSV-строки, JSON-массив, либо по контакту на строку (+38067..., info@site.com, @username)"></textarea>
+                  </label>
+                  <label class="admin-field">
+                    <span>Рынок</span>
+                    <select name="market">
+                      <option value="UA" selected>UA</option>
+                      <option value="EN">EN</option>
+                      <option value="ID">ID</option>
+                    </select>
+                  </label>
+                  <label class="admin-field">
+                    <span>Ниша (опц.)</span>
+                    <input name="niche" type="text" placeholder="недвижимость, СТО…">
+                  </label>
+                </div>
+                <div class="lg-checks-row">
+                  <label class="lg-checkbox"><input type="checkbox" name="audit_sites"><span>Проверить сайты при импорте</span></label>
+                </div>
+                <button class="admin-primary-button" type="submit">Импортировать базу</button>
+                <div id="lg-import-result" class="lg-inline-alert" hidden></div>
+              </form>
+
+              <!-- Workspace quick import + Batch operations -->
+              <div class="lg-side-stack">
+                <div class="lg-box-card">
+                  <div class="lg-card-head">
+                    <h4>Подтянуть из workspace</h4>
+                    <span class="lg-source-chip">1 клик</span>
+                  </div>
+                  <p class="lg-card-desc">Безопасный импорт готовых баз из соседних папок проекта без загрузки файлов вручную.</p>
+                  <div class="lg-workspace-btns">
+                    <button type="button" class="admin-secondary-button" data-lg-ws-preset="crm_mailing">crm-mailing (Риелторы UA)</button>
+                    <button type="button" class="admin-secondary-button" data-lg-ws-preset="xcombine_en">xcombine-leads EN</button>
+                    <button type="button" class="admin-secondary-button" data-lg-ws-preset="xcombine_id">xcombine-leads ID</button>
+                    <button type="button" class="admin-secondary-button" data-lg-ws-preset="xcombine_ua">xcombine-leads UA</button>
+                    <button type="button" class="admin-secondary-button" data-lg-ws-preset="ai_caller_db">ai_caller.db</button>
+                  </div>
+                  <div id="lg-ws-result" class="lg-inline-alert" hidden></div>
+                </div>
+
+                <div class="lg-box-card">
+                  <div class="lg-card-head">
+                    <h4>Массовые операции (Batch)</h4>
+                    <span class="lg-source-chip">Фоновая очередь</span>
+                  </div>
+                  <p class="lg-card-desc">Обогащение и пересчёт текущей базы контактов.</p>
+                  <div class="lg-batch-controls">
+                    <label class="admin-field">
+                      <span>Лимит за проход</span>
+                      <input id="lg-batch-limit" type="number" min="5" max="1000" value="100">
+                    </label>
+                    <label class="admin-field">
+                      <span>Фильтр рынка</span>
+                      <select id="lg-batch-market">
+                        <option value="">Все рынки</option>
+                        <option value="UA">UA</option>
+                        <option value="EN">EN</option>
+                        <option value="ID">ID</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="lg-batch-btns">
+                    <button type="button" class="admin-secondary-button" data-lg-batch="audit_sites">Аудит сайтов</button>
+                    <button type="button" class="admin-secondary-button" data-lg-batch="validate_mx">MX-валидация Email</button>
+                    <button type="button" class="admin-secondary-button" data-lg-batch="rescore_all">Пересчёт Pain Score</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: Аутрич и шаблоны -->
+        <div role="tabpanel" id="lg-panel-outreach" aria-labelledby="lg-tab-outreach" class="lg-panel" hidden>
+          <div class="lg-panel-inner">
+            <div class="lg-outreach-grid">
+              <!-- Templates column -->
+              <div class="lg-box-card">
+                <div class="lg-card-head">
+                  <h4>Шаблоны сообщений (Spintax)</h4>
+                  <div class="lg-mini-filter" id="lg-tpl-channel-filter">
+                    <button type="button" class="active" data-lg-tpl-ch="">Все</button>
+                    <button type="button" data-lg-tpl-ch="whatsapp">WA</button>
+                    <button type="button" data-lg-tpl-ch="telegram">TG</button>
+                    <button type="button" data-lg-tpl-ch="email">Email</button>
+                    <button type="button" data-lg-tpl-ch="call">Звонок</button>
+                  </div>
+                </div>
+                <div id="lg-templates-list" class="lg-templates-list">
+                  <div class="lg-table-empty">Загрузка шаблонов…</div>
+                </div>
+
+                <form id="lg-template-form" class="lg-tpl-editor">
+                  <h5 id="lg-tpl-form-title">Новый шаблон</h5>
+                  <input type="hidden" name="id" id="lg-tpl-id">
+                  <div class="lg-form-grid">
+                    <label class="admin-field">
+                      <span>Название</span>
+                      <input name="name" id="lg-tpl-name" type="text" required placeholder="Например: WA — Без сайта (UA)">
+                    </label>
+                    <label class="admin-field">
+                      <span>Канал</span>
+                      <select name="channel" id="lg-tpl-channel">
+                        <option value="whatsapp">WhatsApp</option>
+                        <option value="telegram">Telegram</option>
+                        <option value="email">Email</option>
+                        <option value="call">Звонок (скрипт)</option>
+                      </select>
+                    </label>
+                    <label class="admin-field">
+                      <span>Рынок</span>
+                      <select name="market" id="lg-tpl-market">
+                        <option value="UA">UA</option>
+                        <option value="EN">EN</option>
+                        <option value="ID">ID</option>
+                        <option value="ALL">ALL</option>
+                      </select>
+                    </label>
+                    <label class="admin-field">
+                      <span>Оффер-трек</span>
+                      <select name="offer_track" id="lg-tpl-track">
+                        <option value="">Универсальный</option>
+                        <option value="real_estate_crm">CRM для АН</option>
+                        <option value="smb_site_auto">Сайт + автоматизация</option>
+                        <option value="ai_bot_missed_calls">AI-бот (пропущенные)</option>
+                        <option value="gbp_rescue">Спасение GBP/сайта</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label class="admin-field" id="lg-tpl-subject-wrap">
+                    <span>Тема письма (для Email, поддерживает Spintax)</span>
+                    <input name="subject" id="lg-tpl-subject" type="text" placeholder="{Короткий вопрос|Идея} по сайту {company}">
+                  </label>
+                  <div class="lg-var-chips" aria-label="Вставить переменную в шаблон">
+                    <span>Переменные:</span>
+                    <button type="button" class="lg-var-chip" data-lg-insert="{company}">{company}</button>
+                    <button type="button" class="lg-var-chip" data-lg-insert="{contact_name}">{contact_name}</button>
+                    <button type="button" class="lg-var-chip" data-lg-insert="{city}">{city}</button>
+                    <button type="button" class="lg-var-chip" data-lg-insert="{niche}">{niche}</button>
+                    <button type="button" class="lg-var-chip" data-lg-insert="{problem}">{problem}</button>
+                    <button type="button" class="lg-var-chip" data-lg-insert="{pitch_script}">{pitch_script}</button>
+                    <button type="button" class="lg-var-chip" data-lg-insert="{brand_name}">{brand_name}</button>
+                    <button type="button" class="lg-var-chip" data-lg-insert="{brand_url}">{brand_url}</button>
+                    <button type="button" class="lg-var-chip" data-lg-insert="{Добрый день|Приветствую|Здравствуйте}">{Spintax}</button>
+                  </div>
+                  <label class="admin-field">
+                    <span>Текст шаблона</span>
+                    <textarea name="body" id="lg-tpl-body" rows="5" required placeholder="{Добрый день|Приветствую}, {company}! Заметили: {problem}…"></textarea>
+                  </label>
+                  <div class="lg-form-actions">
+                    <button class="admin-primary-button" type="submit" id="lg-tpl-save-btn">Сохранить шаблон</button>
+                    <button class="admin-secondary-button" type="button" id="lg-tpl-reset-btn">Очистить</button>
+                  </div>
+                </form>
+              </div>
+
+              <!-- Safe Email Campaign launcher -->
+              <form class="lg-box-card lg-campaign-card" id="lg-email-campaign-form">
+                <div class="lg-card-head">
+                  <h4>Безопасная Email-кампания</h4>
+                  <span class="lg-source-chip" id="lg-daily-cap-pill">Лимит: 0 / 30</span>
+                </div>
+                <p class="lg-card-desc">Отправка с проверкой DNC, MX-записей, anti-spam preflight, суточного лимита и cooldown на один домен.</p>
+
+                <label class="admin-field">
+                  <span>Email-шаблон</span>
+                  <select name="template_id" id="lg-campaign-template" required>
+                    <option value="">Выберите шаблон…</option>
+                  </select>
+                </label>
+
+                <div class="lg-form-grid">
+                  <label class="admin-field">
+                    <span>Рынок</span>
+                    <select name="market">
+                      <option value="">Все рынки</option>
+                      <option value="UA">UA</option>
+                      <option value="EN">EN</option>
+                      <option value="ID">ID</option>
+                    </select>
+                  </label>
+                  <label class="admin-field">
+                    <span>Оффер-трек</span>
+                    <select name="offer_track">
+                      <option value="">Все треки</option>
+                      <option value="real_estate_crm">CRM для АН</option>
+                      <option value="smb_site_auto">Сайт + автоматизация</option>
+                      <option value="ai_bot_missed_calls">AI-бот (пропущенные)</option>
+                      <option value="gbp_rescue">Спасение GBP/сайта</option>
+                    </select>
+                  </label>
+                  <label class="admin-field">
+                    <span>Мин. Pain Score</span>
+                    <input name="min_pain" type="number" min="0" max="100" value="40">
+                  </label>
+                  <label class="admin-field">
+                    <span>Макс. писем за запуск</span>
+                    <input name="limit" type="number" min="1" max="100" value="15">
+                  </label>
+                </div>
+
+                <label class="lg-dryrun-box">
+                  <input type="checkbox" name="dry_run" id="lg-campaign-dry-run" checked>
+                  <span>
+                    <b>Тестовый прогон (Dry-Run)</b>
+                    <small>Письма НЕ отправляются. Проверяем preflight, рендер Spintax, MX и DNC в логах задачи.</small>
+                  </span>
+                </label>
+
+                <div id="lg-campaign-live-warning" class="lg-inline-alert lg-alert-warn" hidden>
+                  Внимание: режим реальной отправки включён. Убедитесь, что Resend или SMTP настроены во вкладке «DNC и настройки».
+                </div>
+
+                <button class="admin-primary-button lg-btn-full" type="submit">Запустить Email-кампанию</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: Задачи и логи -->
+        <div role="tabpanel" id="lg-panel-jobs" aria-labelledby="lg-tab-jobs" class="lg-panel" hidden>
+          <div class="lg-panel-inner">
+            <div class="lg-toolbar">
+              <div class="lg-toolbar-left">
+                <h3 class="lg-inline-title">Фоновые задачи парсинга и аутрича</h3>
+                <span id="lg-jobs-poll-indicator" class="lg-muted-meta">Автообновление: пауза</span>
+              </div>
+              <button id="lg-refresh-jobs" class="admin-secondary-button" type="button">Обновить список</button>
+            </div>
+
+            <div tabindex="0" role="region" aria-labelledby="lg-jobs-caption" class="lg-table-wrap">
+              <table class="lg-table lg-jobs-table">
+                <caption id="lg-jobs-caption" class="lg-sr-only">История фоновых задач сбора и массовых операций</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">ID и время</th>
+                    <th scope="col">Задача / Источник</th>
+                    <th scope="col">Статус</th>
+                    <th scope="col">Прогресс</th>
+                    <th scope="col">Действия</th>
+                  </tr>
+                </thead>
+                <tbody id="lg-jobs-tbody">
+                  <tr><td colspan="5" class="lg-table-empty">Фоновых задач пока нет.</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div id="lg-job-log-panel" class="lg-log-viewer" hidden>
+              <div class="lg-log-viewer-head">
+                <strong id="lg-job-log-title">Лог задачи</strong>
+                <button id="lg-job-log-close" class="admin-secondary-button" type="button">Скрыть</button>
+              </div>
+              <pre id="lg-job-log-body" class="lg-log-pre"></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: DNC и настройки -->
+        <div role="tabpanel" id="lg-panel-settings" aria-labelledby="lg-tab-settings" class="lg-panel" hidden>
+          <div class="lg-panel-inner">
+            <div class="lg-settings-grid">
+              <!-- DNC manager -->
+              <div class="lg-box-card">
+                <div class="lg-card-head">
+                  <h4>Стоп-лист DNC (Do Not Contact)</h4>
+                  <span class="lg-source-chip" id="lg-dnc-count-chip">0 записей</span>
+                </div>
+                <p class="lg-card-desc">Номера, почты и домены из этого списка автоматически блокируются при импорте, парсинге и аутриче.</p>
+                <form id="lg-dnc-form" class="lg-dnc-form">
+                  <input name="value" type="text" required placeholder="+38067..., email@domain.com или domain.com">
+                  <select name="kind" aria-label="Тип записи">
+                    <option value="">Авто</option>
+                    <option value="phone">Телефон</option>
+                    <option value="email">Email</option>
+                    <option value="domain">Домен</option>
+                  </select>
+                  <input name="reason" type="text" placeholder="Причина (отписка / клиент)">
+                  <button class="admin-secondary-button" type="submit">Добавить</button>
+                </form>
+                <div id="lg-dnc-list" class="lg-dnc-list">
+                  <div class="lg-table-empty">Стоп-лист пуст.</div>
+                </div>
+              </div>
+
+              <!-- Settings form -->
+              <form class="lg-box-card" id="lg-settings-form">
+                <div class="lg-card-head">
+                  <h4>Настройки комбайна и отправки</h4>
+                  <span class="lg-source-chip">Секреты защищены</span>
+                </div>
+                <p class="lg-card-desc">Ключи API и пароли SMTP хранятся на сервере и никогда не возвращаются в браузер.</p>
+
+                <div class="lg-settings-group">
+                  <h5>Бренд и отправитель</h5>
+                  <div class="lg-form-grid">
+                    <label class="admin-field"><span>Бренд ({brand_name})</span><input name="brand_name" type="text" placeholder="xCombine"></label>
+                    <label class="admin-field"><span>Сайт бренда ({brand_url})</span><input name="brand_url" type="url" placeholder="https://xcombine.xyz"></label>
+                    <label class="admin-field"><span>Имя отправителя</span><input name="sender_name" type="text" placeholder="xCombine Team"></label>
+                    <label class="admin-field"><span>Email отправителя (From)</span><input name="sender_email" type="email" placeholder="hello@xcombine.xyz"></label>
+                    <label class="admin-field"><span>Reply-To Email</span><input name="reply_to_email" type="email" placeholder="reply@xcombine.xyz"></label>
+                    <label class="admin-field">
+                      <span>Провайдер Email</span>
+                      <select name="email_provider">
+                        <option value="resend">Resend API</option>
+                        <option value="smtp">SMTP SSL/TLS</option>
+                      </select>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="lg-settings-group">
+                  <h5>Лимиты и паузы (Anti-Spam)</h5>
+                  <div class="lg-form-grid">
+                    <label class="admin-field"><span>Лимит Email / день (1–100)</span><input name="daily_email_limit" type="number" min="1" max="100" value="30"></label>
+                    <label class="admin-field"><span>Мин. пауза (сек, ≥45)</span><input name="min_delay_sec" type="number" min="45" max="600" value="90"></label>
+                    <label class="admin-field"><span>Макс. пауза (сек, ≥90)</span><input name="max_delay_sec" type="number" min="90" max="900" value="180"></label>
+                  </div>
+                </div>
+
+                <div class="lg-settings-group">
+                  <h5>API-ключи и SMTP</h5>
+                  <div class="lg-form-grid">
+                    <label class="admin-field lg-span-2">
+                      <span class="lg-secret-label">Google Places API Key <b id="lg-status-google-key" class="lg-secret-pill">Не задан</b></span>
+                      <input name="google_places_api_key" type="password" autocomplete="new-password" placeholder="Оставьте пустым, чтобы не менять">
+                    </label>
+                    <label class="admin-field lg-span-2">
+                      <span class="lg-secret-label">Resend API Key <b id="lg-status-resend-key" class="lg-secret-pill">Не задан</b></span>
+                      <input name="resend_api_key" type="password" autocomplete="new-password" placeholder="Оставьте пустым, чтобы не менять">
+                    </label>
+                    <label class="admin-field"><span>SMTP Host</span><input name="smtp_host" type="text" placeholder="smtp.gmail.com"></label>
+                    <label class="admin-field"><span>SMTP Port</span><input name="smtp_port" type="number" min="1" max="65535" placeholder="465 / 587"></label>
+                    <label class="admin-field"><span>SMTP User</span><input name="smtp_user" type="text" autocomplete="off" placeholder="user@domain.com"></label>
+                    <label class="admin-field">
+                      <span class="lg-secret-label">SMTP Password <b id="lg-status-smtp-pass" class="lg-secret-pill">Не задан</b></span>
+                      <input name="smtp_password" type="password" autocomplete="new-password" placeholder="Оставьте пустым, чтобы не менять">
+                    </label>
+                  </div>
+                </div>
+
+                <button class="admin-primary-button" type="submit" id="lg-save-settings-btn">Сохранить настройки</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
     </section>
   </main>
 
@@ -155,7 +888,174 @@
 
   <div id="admin-toast" class="admin-toast" role="status"></div>
 
+  <!-- Native modal dialog: Prospect detail & interactive outreach composer -->
+  <dialog id="lg-prospect-dialog" class="lg-dialog lg-dialog-wide" closedby="any" aria-labelledby="lg-dialog-title">
+    <div class="lg-dialog-header">
+      <div class="lg-dialog-title-wrap">
+        <div class="lg-dialog-badges" id="lg-dialog-badges"></div>
+        <h1 id="lg-dialog-title">Карточка контакта</h1>
+        <p id="lg-dialog-subtitle" class="lg-muted-meta"></p>
+      </div>
+      <form method="dialog">
+        <button class="lg-dialog-close" type="submit" value="close" aria-label="Закрыть окно">✕</button>
+      </form>
+    </div>
+
+    <div class="lg-dialog-body">
+      <div class="lg-dialog-col">
+        <div class="lg-detail-facts" id="lg-dialog-facts"></div>
+
+        <div class="lg-pain-box">
+          <div class="lg-pain-box-head">
+            <strong>Сигналы боли и аудит сайта</strong>
+            <div class="lg-pain-actions">
+              <button type="button" class="admin-secondary-button" id="lg-dialog-audit-btn">Аудит сайта</button>
+              <button type="button" class="lead-delete-btn" id="lg-dialog-dnc-btn">В DNC</button>
+            </div>
+          </div>
+          <div id="lg-dialog-signals" class="lg-signal-pills"></div>
+          <p id="lg-dialog-problem" class="lg-problem-text"></p>
+        </div>
+
+        <form id="lg-dialog-edit-form" class="lg-detail-edit">
+          <div class="lg-form-grid">
+            <label class="admin-field">
+              <span>Статус</span>
+              <select name="status" id="lg-edit-status">
+                <option value="new">Новый</option>
+                <option value="audited">Проверен</option>
+                <option value="queued">В очереди</option>
+                <option value="contacted">Контакт был</option>
+                <option value="replied">Ответил</option>
+                <option value="qualified">Квалифицирован</option>
+                <option value="won">Сделка</option>
+                <option value="archived">Архив</option>
+                <option value="dnc">DNC</option>
+              </select>
+            </label>
+            <label class="admin-field">
+              <span>Оффер-трек</span>
+              <select name="offer_track" id="lg-edit-track">
+                <option value="real_estate_crm">CRM для АН</option>
+                <option value="smb_site_auto">Сайт + автоматизация</option>
+                <option value="ai_bot_missed_calls">AI-бот (пропущенные)</option>
+                <option value="gbp_rescue">Спасение GBP/сайта</option>
+              </select>
+            </label>
+          </div>
+          <label class="admin-field">
+            <span>Сгенерированный / персональный скрипт</span>
+            <textarea name="pitch_script" id="lg-edit-pitch" rows="3"></textarea>
+          </label>
+          <label class="admin-field">
+            <span>Заметки оператора</span>
+            <textarea name="notes" id="lg-edit-notes" rows="2" placeholder="Договорённости, ЛПР, дата созвона…"></textarea>
+          </label>
+          <div class="lg-form-actions">
+            <button type="submit" class="admin-primary-button">Сохранить карточку</button>
+            <button type="button" class="lead-delete-btn" id="lg-dialog-delete-btn">Удалить контакт</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="lg-dialog-col lg-outreach-col">
+        <div class="lg-composer-head">
+          <strong>Аутрич-композер</strong>
+          <div class="lg-channel-switch" id="lg-composer-channels" role="group" aria-label="Канал связи">
+            <button type="button" class="active" data-lg-channel="whatsapp">WhatsApp</button>
+            <button type="button" data-lg-channel="telegram">Telegram</button>
+            <button type="button" data-lg-channel="email">Email</button>
+            <button type="button" data-lg-channel="call">Звонок</button>
+          </div>
+        </div>
+
+        <div class="lg-composer-tpl-row">
+          <select id="lg-composer-template" aria-label="Выбор шаблона"></select>
+          <button type="button" class="admin-secondary-button" id="lg-composer-refresh-preview">Обновить Spintax</button>
+        </div>
+
+        <label class="admin-field" id="lg-composer-subject-wrap" hidden>
+          <span>Тема письма</span>
+          <input id="lg-composer-subject" type="text">
+        </label>
+
+        <label class="admin-field">
+          <span>Текст сообщения / скрипт</span>
+          <textarea id="lg-composer-body" rows="6"></textarea>
+        </label>
+
+        <div id="lg-preflight-box" class="lg-preflight-box" hidden></div>
+
+        <div class="lg-composer-actions" id="lg-composer-actions">
+          <button type="button" class="admin-primary-button" id="lg-send-primary-btn">Открыть WhatsApp и записать ↗</button>
+          <button type="button" class="admin-secondary-button" id="lg-send-dryrun-btn" hidden>Тест (Dry-Run)</button>
+          <button type="button" class="admin-secondary-button" id="lg-copy-msg-btn">Копировать текст</button>
+        </div>
+
+        <div class="lg-timeline-wrap">
+          <strong>История касаний</strong>
+          <div id="lg-dialog-timeline" class="lg-timeline">
+            <div class="lg-muted-meta">Касаний пока не было.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Native modal dialog: Add prospect manually -->
+  <dialog id="lg-add-dialog" class="lg-dialog" closedby="any" aria-labelledby="lg-add-dialog-title">
+    <div class="lg-dialog-header">
+      <h1 id="lg-add-dialog-title">Добавить контакт вручную</h1>
+      <form method="dialog">
+        <button class="lg-dialog-close" type="submit" value="close" aria-label="Закрыть окно">✕</button>
+      </form>
+    </div>
+    <form id="lg-add-prospect-form" class="lg-add-form">
+      <div class="lg-form-grid">
+        <label class="admin-field"><span>Компания / название *</span><input name="company_name" type="text" required autofocus placeholder="Например: Агентство Дом+"></label>
+        <label class="admin-field"><span>Контактное лицо</span><input name="contact_name" type="text" placeholder="Имя ЛПР"></label>
+        <label class="admin-field"><span>Телефон</span><input name="phone" type="text" placeholder="+380671234567"></label>
+        <label class="admin-field"><span>Email</span><input name="email" type="email" placeholder="info@company.ua"></label>
+        <label class="admin-field"><span>Telegram</span><input name="telegram" type="text" placeholder="@username"></label>
+        <label class="admin-field"><span>Сайт</span><input name="website" type="text" placeholder="https://example.ua"></label>
+        <label class="admin-field"><span>Город</span><input name="city" type="text" placeholder="Киев"></label>
+        <label class="admin-field"><span>Ниша</span><input name="niche" type="text" placeholder="недвижимость / стоматология"></label>
+        <label class="admin-field">
+          <span>Рынок</span>
+          <select name="market">
+            <option value="UA" selected>UA</option>
+            <option value="EN">EN</option>
+            <option value="ID">ID</option>
+          </select>
+        </label>
+        <label class="admin-field">
+          <span>Оффер-трек</span>
+          <select name="offer_track">
+            <option value="">Определить автоматически</option>
+            <option value="real_estate_crm">CRM для АН</option>
+            <option value="smb_site_auto">Сайт + автоматизация</option>
+            <option value="ai_bot_missed_calls">AI-бот (пропущенные)</option>
+            <option value="gbp_rescue">Спасение GBP/сайта</option>
+          </select>
+        </label>
+      </div>
+      <label class="admin-field">
+        <span>Заметки</span>
+        <textarea name="notes" rows="2" placeholder="Источник рекомендации, детали…"></textarea>
+      </label>
+      <label class="lg-checkbox">
+        <input type="checkbox" name="audit_site" checked>
+        <span>Сразу провести аудит сайта (если указан)</span>
+      </label>
+      <div class="lg-form-actions">
+        <button class="admin-primary-button" type="submit">Добавить в базу</button>
+        <button class="admin-secondary-button" type="button" id="lg-add-cancel-btn">Отмена</button>
+      </div>
+    </form>
+  </dialog>
+
   <script id="admin-bootstrap" type="application/json">{{ bootstrap_json|safe }}</script>
   <script src="/admin-static/admin.js" defer></script>
+  <script src="/admin-static/leadgen.js" defer></script>
 </body>
 </html>
